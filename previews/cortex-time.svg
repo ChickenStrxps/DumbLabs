@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="148" viewBox="0 0 760 148" role="img" aria-label="Wall clock seconds for one held-out question">
+<rect width="760" height="148" rx="12" fill="#f7f6ef"/>
+<g font-family="Segoe UI, sans-serif" fill="#152e36"><text x="22" y="34" font-size="23" font-weight="bold">Time to find three undocumented commands</text>
+<g font-size="19"><text x="22" y="79">Manual lookup</text><text x="22" y="120">Cortex reflex</text>
+<rect x="180" y="62" width="440" height="20" fill="#526778"/><rect x="180" y="103" width="10.62" height="20" fill="#087463"/>
+<text x="632" y="79">18.110 s</text><text x="204" y="120">0.437 s</text></g></g></svg>
