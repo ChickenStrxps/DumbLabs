@@ -18,7 +18,7 @@ flowchart TD
 
 | System | What works today | What still needs to work |
 | --- | --- | --- |
-| **Cortex** | A local prototype found the same three undocumented commands as a manual investigation. | Package the reflex, expose it through DumbMCP and return its evidence from a fresh Labs thread. |
+| **Cortex** | Agents on one computer can save findings with evidence, search them later and list searches that still find nothing. A separate local prototype found the same three undocumented commands as a manual investigation. | Measure whether saved findings reduce repeated work. Check saved evidence for changes, share findings across machines, package the prototype, and offer both through DumbMCP. |
 | **Synapse** | Workers can claim a lookup, wait and retrieve evidence by handle. The replay rejects stale answers after the source changes. | Connect real threads. Give them compact records of findings and failed approaches that expire when the source changes. |
 | **Evolution** | The replay accepts a measured gain and rejects stale or unchanged proposals. The local and broader repair modes can share evidence and assess proposals about each other. | Identify the tool or instruction behind a failure, generate a repair and have an independent evaluator test it on fresh cases. |
 | **Axiom** | The replay checks exact answers against a fixed contract. | Enforce file, network and tool boundaries during live work. Bind write approval to the exact preview and protect the evaluator from changes by the candidate. |
@@ -30,7 +30,7 @@ flowchart TD
 
 ![Manual investigation took 18.110 seconds and the Cortex prototype took 0.437 seconds.](previews/cortex-time.svg)
 
-On one held-out question, Cortex returned the same answer in 17.673 fewer seconds. The timing excludes building and validating the prototype.
+On one held-out question, the Cortex prototype returned the same answer in 17.673 fewer seconds. The timing excludes building and validating the prototype.
 
 ![Independent lookups versus shared lookups used two versus one reads on the original case and four versus two on held-out cases.](previews/source-reads.png)
 
@@ -60,6 +60,7 @@ With Python 3 and Git on PATH, run the following in the checkout.
 
 ```sh
 python -m unittest discover -s tests -v
+python cortex.py --help
 python synapse.py --help
 python evolve.py --help
 ```

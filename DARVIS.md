@@ -15,7 +15,7 @@ command and fix the table. Do not claim or call anything marked **Not yet**.
 
 | Part | Works today | Not yet |
 | --- | --- | --- |
-| **Cortex** (reuse past work) | One unpackaged prototype | An installed tool. Solve the task normally. |
+| **Cortex** (reuse past work) | On the desktop, saves findings with their evidence, finds them again and lists searches that found nothing | Saving without being told to, sharing with other machines, or rerunning past investigations, which is still an unpackaged prototype |
 | **Synapse** (share evidence) | Exact-text lookups in one committed file, shared through a database file | Automatic sharing between threads, or general task routing |
 | **Axiom** (check claims) | Records exact-text claims about DumbLabs. The laptop rechecks recent ones after about 30 minutes without a user message. | Claims about other repositories, automatic recording, or enforced file, network and tool limits |
 | **Chimera** (choose models) | Scores small synthetic trials. On the laptop, it triages claims that fail or cannot be checked. | Choosing models for normal work, or writing to issues and PRs |
@@ -42,6 +42,29 @@ another mode name. A mode never expands the task or grants permission.
 
 Run these from the DumbLabs checkout with Python 3 and Git. On Windows, use
 `py -3` if `python` is missing. Each script also has `--help`.
+
+**Cortex.** Search it before research, experiments, benchmarks or repeated
+troubleshooting. Before finishing any task, save reusable findings, rejected
+ideas, failures and open questions. `--help` shows the format. All threads on
+the desktop share `%LOCALAPPDATA%\DumbLabs\Cortex\cortex.sqlite`.
+
+```sh
+python -B cortex.py find WORDS
+python -B cortex.py read HANDLE
+python -B cortex.py save
+python -B cortex.py misses
+```
+
+- `save` reads one JSON finding from standard input. Every status except `open`
+  needs evidence. Cortex does not check that evidence, so check it before you
+  rely on a finding. Never save secrets or personal details.
+- Findings do not expire when a source changes. To correct one, save a new
+  finding and list the old handle in `supersedes`.
+- Say findings are saved only after `read` returns them. Child agents report
+  findings to their lead, who saves them.
+- `misses` lists searches that still find nothing. Either save the missing
+  finding or fix how Cortex searches. Test a search fix on questions that were
+  not used to build it, including some that should find nothing.
 
 **Synapse.** Use it when several workers need the same exact-text lookup. The
 lead chooses one database path outside the repository and gives it to all of
@@ -75,7 +98,9 @@ It does not call any models. `score` grades one answer from standard input.
 
 **Evolution.** `python -B evolve.py --db DB` reads one experiment like this from
 standard input. Lower numbers are better. Someone other than the author of the
-change must supply the measurements.
+change must supply the measurements. Use the Cortex database as `DB` so that
+`cortex.py find` returns experiments too. If nobody else measured the change,
+save it as a Cortex finding instead and say so.
 
 ```json
 {
@@ -111,6 +136,9 @@ change must supply the measurements.
 - **Fixes:** test one change at a time against a fixed baseline. A change cannot
   grade itself, edit its evaluator or promote itself. Evaluator, security,
   credential, updater and release-policy changes need the user's approval.
+- **Evolving:** every task and benchmark can improve the tools, within the rule
+  above. Change tools between scored benchmark rounds, never during one. Improved
+  tools need a new baseline, so do not mix their results with earlier rounds.
 - **DumbMCP:** return references, not long text, file trees or transcripts.
   Write tools stay off until the user approves the exact preview being applied.
 - **DumbManager:** do not touch the Python install, its data or its credentials,

@@ -1,0 +1,160 @@
+"""Save findings and find them again. Run python cortex.py --help.
+
+save reads one finding as JSON from standard input:
+  {"project": "...", "claim": "...", "status": "proven", "evidence": ["..."],
+   "next": "...", "tags": ["..."], "supersedes": ["HANDLE"]}
+status is proven, observed, candidate, rejected or open.
+next, tags and supersedes are optional. Every status except open needs evidence.
+find also returns experiments that evolve.py saved in the same database.
+misses lists searches that still find nothing, as failures for Evolution to fix.
+"""
+import argparse
+from contextlib import closing
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+import sys
+import time
+
+import synapse
+
+CONTRACT = "cortex/v1"
+STATUSES = ("proven", "observed", "candidate", "rejected", "open")
+FIELDS = {"project", "claim", "status", "evidence", "next", "tags", "supersedes"}
+MAX_BYTES = 8 * 1024
+DEFAULT_DB = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local/share") / "DumbLabs/Cortex/cortex.sqlite"
+# Without this, "how do I..." matches every finding and no search is ever recorded as a miss.
+FILLER = set("a about an and any are as at be been best but by can could did do does for from get had has have how i if in "
+             "into is it its me my no not of on or our should so some than that the their them then there these this to up "
+             "was way we were what when where which who why will with would you your".split())
+SCHEMA = (
+    "CREATE TABLE IF NOT EXISTS findings (handle TEXT PRIMARY KEY, saved REAL NOT NULL, replaced_by TEXT)",
+    "CREATE TABLE IF NOT EXISTS searches (query TEXT PRIMARY KEY, count INTEGER NOT NULL, last REAL NOT NULL)",
+)
+
+
+def initialize(db):
+    synapse.initialize(db)
+    with synapse.transaction(db):
+        for statement in SCHEMA:
+            db.execute(statement)
+
+
+def words(text):
+    return set(re.findall(r"[a-z0-9]+", text.lower()))
+
+
+def check(finding):
+    if not isinstance(finding, dict) or set(finding) - FIELDS:
+        raise ValueError("Expected one finding with only these fields: " + ", ".join(sorted(FIELDS)))
+    for field in ("project", "claim"):
+        if not isinstance(finding.get(field), str) or not finding[field].strip():
+            raise ValueError("Missing " + field)
+    if finding.get("status") not in STATUSES:
+        raise ValueError("Expected a status: " + ", ".join(STATUSES))
+    if not isinstance(finding.get("next", ""), str):
+        raise ValueError("Expected text for next")
+    for field in ("evidence", "tags", "supersedes"):
+        value = finding.get(field, [])
+        if not isinstance(value, list) or any(not isinstance(x, str) or not x.strip() for x in value):
+            raise ValueError("Expected a list of text for " + field)
+    if finding["status"] != "open" and not finding.get("evidence"):
+        raise ValueError("Every status except open needs evidence")
+    if len(synapse.canonical(finding)) > MAX_BYTES:
+        raise ValueError("Finding is too long. Save a summary and cite the full record as evidence.")
+
+
+def save(db, finding):
+    check(finding)
+    with synapse.transaction(db):
+        for old in finding.get("supersedes", []):
+            if not db.execute("SELECT 1 FROM findings WHERE handle=?", (old,)).fetchone():
+                raise ValueError("Unknown finding in supersedes")
+        handle = synapse.put(db, {**finding, "contract": CONTRACT})
+        new = db.execute("INSERT OR IGNORE INTO findings VALUES (?,?,NULL)", (handle, time.time())).rowcount
+        for old in finding.get("supersedes", []):
+            db.execute("UPDATE findings SET replaced_by=? WHERE handle=?", (handle, old))
+    return {"handle": handle, "saved": bool(new)}
+
+
+def read(db, handle):
+    row = db.execute("SELECT payload FROM artifacts WHERE handle=?", (handle,)).fetchone()
+    if not row:
+        raise ValueError("Unknown handle")
+    payload = json.loads(row[0])
+    if synapse.digest(payload) != handle:
+        raise ValueError("Saved record does not match its handle")
+    replaced = db.execute("SELECT replaced_by FROM findings WHERE handle=?", (handle,)).fetchone()
+    return {**payload, "replaced_by": replaced[0] if replaced else None}
+
+
+def search(db, query, limit=10):
+    """Rank current records by matching words. A hit needs half of the words, or two if that is fewer."""
+    wanted = words(query) - FILLER
+    if not wanted:
+        raise ValueError("Expected at least one search word besides filler such as how, the or best")
+    needed = min(2, (len(wanted) + 1) // 2)
+    hits = []
+    rows = db.execute("SELECT a.handle, a.payload, f.saved, f.replaced_by FROM artifacts a "
+                      "LEFT JOIN findings f ON f.handle=a.handle").fetchall()
+    for handle, payload, saved, replaced in rows:
+        card = json.loads(payload)
+        if replaced or card.get("contract") not in (CONTRACT, "evolution/v1"):
+            continue
+        if card["contract"] == CONTRACT:
+            text = " ".join([card["project"], card["claim"], card.get("next", ""), *card.get("tags", [])])
+            brief = {"project": card["project"], "claim": card["claim"], "status": card["status"]}
+            if card.get("next"):
+                brief["next"] = card["next"]
+        else:
+            text = " ".join([card["target"], card["change"], card["metric"]])
+            brief = {"experiment": card["change"], "target": card["target"], "status": card["decision"]}
+        score = len(wanted & words(text))
+        if score >= needed:
+            hits.append((score, saved or 0, handle, brief))
+    hits.sort(key=lambda h: (-h[0], -h[1], h[2]))
+    return [{"handle": h[2], **h[3]} for h in hits[:limit]]
+
+
+def find(db, query):
+    hits = search(db, query)
+    if not hits:
+        with synapse.transaction(db):
+            db.execute("INSERT INTO searches VALUES (?,1,?) ON CONFLICT(query) DO UPDATE SET "
+                       "count=count+1, last=excluded.last", (" ".join(sorted(words(query) - FILLER)), time.time()))
+    return {"hits": hits}
+
+
+def misses(db):
+    rows = db.execute("SELECT query, count FROM searches ORDER BY count DESC, last DESC").fetchall()
+    return {"misses": [{"query": q, "count": n} for q, n in rows if not search(db, q, 1)][:20]}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--db", type=Path, default=DEFAULT_DB, help="Default: %(default)s")
+    sub = parser.add_subparsers(dest="action", required=True)
+    sub.add_parser("save", help="Save one finding from standard input")
+    sub.add_parser("find", help="Search current findings and experiments").add_argument("words", nargs="+")
+    sub.add_parser("read", help="Show one full record").add_argument("handle")
+    sub.add_parser("misses", help="List searches that still find nothing")
+    args = parser.parse_args()
+    args.db.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(args.db, timeout=15)) as db:
+        initialize(db)
+        if args.action == "save":
+            return save(db, json.loads(sys.stdin.buffer.read().decode("utf-8-sig")))
+        if args.action == "find":
+            return find(db, " ".join(args.words))
+        if args.action == "read":
+            return read(db, args.handle)
+        return misses(db)
+
+
+if __name__ == "__main__":
+    try:
+        print(synapse.canonical(main()))
+    except (ValueError, OSError, sqlite3.Error) as error:
+        raise SystemExit(str(error))
