@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "contract": "E1 exact source lines and tree for every request, strictly fewer source blob reads on capture and held-out, reject a stale answer even when cheaper",
+  "capture": [
+    {
+      "tree": "a21e764c01e701aaa3fb94b5c3176cad331b3785",
+      "path": "src-tauri/build.rs",
+      "literal": "update_check",
+      "lines": [
+        16
+      ],
+      "workers": [
+        "alpha",
+        "beta"
+      ]
+    }
+  ],
+  "held_out": [
+    {
+      "tree": "e811d091bfb34b8c2e4e119ffab1722851c1f170",
+      "path": "src-tauri/capabilities/main.json",
+      "literal": "allow-update-install",
+      "lines": [],
+      "workers": [
+        "alpha",
+        "beta"
+      ]
+    },
+    {
+      "tree": "a21e764c01e701aaa3fb94b5c3176cad331b3785",
+      "path": "src-tauri/capabilities/main.json",
+      "literal": "allow-update-install",
+      "lines": [
+        23
+      ],
+      "workers": [
+        "beta",
+        "alpha"
+      ]
+    }
+  ]
+}
