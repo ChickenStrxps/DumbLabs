@@ -1,15 +1,26 @@
 # DumbLabs
 
-DumbLabs tests changes to agent workflows against recorded failures and held-out cases. Synapse shares source evidence between workers. The evolution evaluator records measured changes and returns a recommendation or a hold.
+DumbLabs tests ideas for making coding agents do less repeated work. Its first experiment asks whether two agents searching the same file for the same thing can safely share an answer.
 
 ## Experiment previews
 
-| Experiment | Observed result |
-| --- | --- |
-| [Source evidence reuse](previews/workflow-replay-receipt.json) | Reusing evidence on the same Git tree reduced source reads from 2 to 1 on the captured case and from 4 to 2 on held-out cases. Reusing evidence across trees returned stale lines and failed. |
-| [Evolution evaluator](evolve.py) | A regular proposal needs an incident improvement and a held-out control. A meta proposal also needs gains on two distinct held-out cases. Either mode holds a candidate that regresses. |
+### How workers share a lookup
 
-The source replay counts local Git reads. The evolution evaluator takes correctness and loss measurements from an external evaluator.
+![Worker A reads the file, Synapse records the answer and Worker B reuses it for the same lookup.](previews/evidence-handoff.png)
+
+The version matters. In one saved version of a file, the search for `allow-update-install` found nothing. In a later version it matched line 23. Reusing the earlier answer would hide that change. [See the sharing code](synapse.py).
+
+### What the experiment measured
+
+![Sharing evidence cut source reads from two to one on the original case and from four to two on held-out cases.](previews/source-reads.png)
+
+Held-out cases are examples set aside to check whether an idea works beyond the original failure. Sharing within the same Git snapshot preserved the answers and halved local file reads in both groups. This replay made zero model calls. [Inspect the recorded results](previews/workflow-replay-receipt.json).
+
+### How to read a verdict
+
+![A recommendation requires improvement on a known failure, held-out checks and no regressions. Meta proposals also need gains on two distinct held-out cases.](previews/decision-guide.png)
+
+The evolution evaluator receives scores and correctness checks from an external evaluator. **Hold** means a proposal failed at least one check. For example, a better score still earns a hold if the answer is wrong. **Recommend** means the proposal passed the checks for that run. [See the decision rules](evolve.py).
 
 ## Run locally
 
