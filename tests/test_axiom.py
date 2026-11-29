@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -34,3 +35,22 @@ class SleepReplayTest(unittest.TestCase):
             self.assertEqual({row["objective"]: row["needs_review"] for row in result.values()},
                              {"stable": False, "moving": True})
             self.assertTrue(all(row["passes"]["awake"]["matched"] for row in result.values()))
+
+    def test_claim_keeps_quotes_backslashes_and_unicode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(["git", "init", "-q", tmp], check=True)
+            literal = 'raise ValueError("two words \u2013") ends with ' + chr(92)
+            (Path(tmp) / "source").write_text(literal + "\n", encoding="utf8")
+            axiom.synapse.git(tmp, "add", "source")
+            axiom.synapse.git(tmp, "-c", "user.name=test", "-c", "user.email=test@localhost", "commit", "-qm", "source")
+            claim = dict(objective='Keep "quotes"', path="source", literal=literal, expected=1)
+
+            def run(data):
+                return subprocess.run([sys.executable, "-B", axiom.__file__, "--repo", tmp, "claim"],
+                                      input=json.dumps(data).encode(), capture_output=True)
+
+            record = json.loads(run(claim).stdout)
+            self.assertEqual(record["query"]["literal"], literal)
+            result, = axiom.review(tmp, [json.dumps(record)], datetime.now(timezone.utc), 8).values()
+            self.assertFalse(result["needs_review"])
+            self.assertNotEqual(run({**claim, "expected": "1"}).returncode, 0)

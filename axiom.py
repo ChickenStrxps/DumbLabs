@@ -63,12 +63,19 @@ def main():
     for name in ("objective", "path", "literal"):
         awake.add_argument(name)
     awake.add_argument("expected", type=int, help="Expected number of matching lines")
+    commands.add_parser("claim", help="Like checkpoint, but reads JSON from stdin: objective, path, literal and "
+                        "expected. Any quotes or backslashes survive.")
     sleep = commands.add_parser("review", help="Review checkpoint JSON lines from stdin")
     sleep.add_argument("--hours", type=int, choices=range(5, 9), default=8)
     args = parser.parse_args()
     now = datetime.now(timezone.utc)
     if args.command == "checkpoint":
         result = checkpoint(args.repo, args.objective, args.path, args.literal, args.expected, now)
+    elif args.command == "claim":
+        claim = json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))
+        if type(claim["expected"]) is not int:
+            raise ValueError("Supply expected as a whole number")
+        result = checkpoint(args.repo, claim["objective"], claim["path"], claim["literal"], claim["expected"], now)
     else:
         result = review(args.repo, sys.stdin, now, args.hours)
     print(json.dumps(result, sort_keys=True))

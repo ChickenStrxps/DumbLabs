@@ -134,8 +134,11 @@ save it as a Cortex finding instead and say so.
   a valid outcome. A model the user names always wins. New kinds of work and
   final independent reviews stay on the default roster.
 - **Fixes:** test one change at a time against a fixed baseline. A change cannot
-  grade itself, edit its evaluator or promote itself. Evaluator, security,
-  credential, updater and release-policy changes need the user's approval.
+  grade itself, edit its evaluator or promote itself. The user has approved
+  fixes to all DumbLabs tools, including Axiom. Reproduce the fault first, and
+  never make a check easier to pass. Any other evaluator change needs the
+  user's approval, and so does every security, credential, updater or
+  release-policy change.
 - **Evolving:** every task and benchmark can improve the tools, within the rule
   above. Change tools between scored benchmark rounds, never during one. Improved
   tools need a new baseline, so do not mix their results with earlier rounds.
