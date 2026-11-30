@@ -16,6 +16,7 @@ command and fix the table. Do not claim or call anything marked **Not yet**.
 | Part | Works today | Not yet |
 | --- | --- | --- |
 | **Cortex** (reuse past work) | On the desktop, saves findings with their evidence, finds them again and lists searches that found nothing | Saving without being told to, sharing with other machines, or rerunning past investigations, which is still an unpackaged prototype |
+| **Timed research** | Plans local task passes against a monotonic clock and archives batches of Cortex rankings with exact query replay | Interrupting an agent or an external tool call at the deadline |
 | **Synapse** (share evidence) | Exact-text lookups in one committed file, shared through a database file | Automatic sharing between threads, or general task routing |
 | **Axiom** (check claims) | Records exact-text claims about DumbLabs. The laptop rechecks recent ones after about 30 minutes without a user message. | Claims about other repositories, automatic recording, or enforced file, network and tool limits |
 | **Chimera** (choose models) | Scores small synthetic trials. On the laptop, it triages claims that fail or cannot be checked. | Choosing models for normal work, or writing to issues and PRs |
@@ -71,6 +72,41 @@ python -B cortex.py misses
 - `misses` lists searches that still find nothing. Either save the missing
   finding or fix how Cortex searches. Test a search fix on questions that were
   not used to build it, including some that should find nothing.
+
+**Timed tasks.** When asked to spend a minimum and a maximum time on a task,
+convert the window to seconds and start the clock before investigation. Estimate
+a conservative duration and relative benefit for each available pass. Include
+counterexamples, independent checks and follow-up experiments where relevant.
+Reserve time for final verification and reporting.
+
+```sh
+python -B task_timer.py 600 900 --reserve 60 --pass reproduce 75 10 --pass counterexample 45 7
+```
+
+Keep the returned start value. Repeat the command with the same bounds and
+`--start VALUE` after each pass, updating estimates from measured times and
+removing completed work. The highest expected benefit per second among passes
+that fit goes first. Continue useful work after the minimum. On `replan`,
+split the next experiment or choose a shorter verification. On `verify`, use
+the reserve. On `stop`, report the evidence and remaining work. If blocked,
+report the blocker. Use bounded calls with timeouts inside the available work
+budget. This clock advises the agent and depends on it checking between calls.
+
+**Batch Cortex searches.** Supply UTF-8 JSONL containing one query string on
+each line. Use a fresh archive path on a filesystem supporting hard links.
+
+```sh
+python -B cortex_compile.py queries.jsonl run.zip
+python -B cortex_compile.py run.zip later.zip
+```
+
+The compiler searches one read-only Cortex snapshot. Each result row indexes
+the archive's catalog in Cortex rank order. The ZIP stores every original input
+byte, including repeated queries and whitespace. Replaying an archive searches
+the current snapshot. Batch misses stay in the archive. Prior individual
+Cortex searches only have the history that Cortex recorded. Size a batch from
+measured throughput and remaining time. Each batch publishes on completion.
+Count independent questions answered and findings verified alongside raw volume.
 
 **Synapse.** Use it when several workers need the same exact-text lookup. The
 lead chooses one database path outside the repository and gives it to all of
