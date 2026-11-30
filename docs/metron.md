@@ -9,15 +9,18 @@ python -B metron.py freeze draft.json /private/contract.json --workspace /bench/
 python -B metron.py judge /private/contract.json record.json
 ```
 
-Name every workspace the tested sessions can use. `freeze` refuses to put the contract inside one and never overwrites a file. `tests/test_metron.py` contains a complete draft and record.
+Name every workspace the tested sessions can use. Each one must be an existing folder. `freeze` refuses to put the contract inside one, even if its path is spelled differently or goes through a junction, and it never overwrites a file. It also refuses a contract file name with a colon, because on Windows that can store the contract inside a workspace folder as a hidden data stream. It cannot detect a link inside a workspace that leads to the contract. `tests/test_metron.py` contains a complete draft and record.
 
-Each attempt records its route, packet, exact prompt, tools, subject, outcome, answer, verified execution, cost and time. An attempt's cost includes its retries and child agents. `acquisition` holds each route's extra setup cost and is required even when it is zero. Null means unknown.
+Each attempt records its session ID, route, packet, exact prompt, tools, subject, outcome, answer, verified execution, cost and time. An attempt's cost includes its retries and child agents. `acquisition` holds each route's extra setup cost and is required even when it is zero. Null means unknown.
+
+`judge` refuses a contract that `freeze` would not accept. Both commands refuse JSON that repeats a key or contains `NaN` or `Infinity`.
 
 `judge` abstains when:
 
+- an attempt has no session ID or reuses one, even for another route or packet
 - a prompt, tool set or subject differs from the contract
 - an attempt is missing, extra, unplanned or unfinished, or its execution was not verified
-- a cost or time is unknown
+- a cost or time is unknown, or a total is too large to compare
 - no route got every answer right
 - the correct routes' costs overlap on any packet, or the totals disagree
 
@@ -25,4 +28,4 @@ A wrong answer removes its route, however fast or cheap it was. A recommendation
 
 ## Limits
 
-The commitment proves that the contract came first only if the recorded prompt is genuine. Metron does not launch sessions, read their logs or verify execution. Someone independent must check those fields. A file path is not a security boundary, so run tested sessions where they cannot read the private contract. Two repeats can rule out overlapping costs but cannot measure rare failures.
+The commitment proves that the contract came first only if the recorded prompt is genuine. Metron does not launch sessions, read their logs or verify execution. Different session IDs do not prove that the sessions were different. Someone independent must check the IDs and other recorded fields against the session logs. A file path is not a security boundary, so run tested sessions where they cannot read the private contract. Two repeats can rule out overlapping costs but cannot measure rare failures.

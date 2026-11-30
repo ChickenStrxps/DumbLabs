@@ -1,5 +1,6 @@
 import copy
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -17,7 +18,7 @@ def draft(**changes):
 
 
 def run(contract, costs=(("small", 0.1), ("large", 1.0))):
-    attempts = [{"route": route, "packet": name, "prompt": metron.prompt(contract, name),
+    attempts = [{"session": f"{route}-{name}-{repeat}", "route": route, "packet": name, "prompt": metron.prompt(contract, name),
                  "tools": contract["tools"], "subject": contract["subject"], "outcome": "finished",
                  "answer": copy.deepcopy(contract["packets"][name]["answer"]), "executed": True,
                  "cost": cost + repeat / 100, "seconds": 1.0}
@@ -92,7 +93,7 @@ class MetronTests(unittest.TestCase):
         self.record["attempts"].pop()
         self.abstains("2 attempts")
         self.record = run(self.contract)
-        self.record["attempts"].append(copy.deepcopy(self.record["attempts"][0]))
+        self.record["attempts"].append({**self.record["attempts"][0], "session": "extra"})
         self.abstains("2 attempts")
         for field in ("route", "packet"):
             self.record = run(self.contract)
@@ -110,6 +111,55 @@ class MetronTests(unittest.TestCase):
     def test_overlapping_costs_abstain(self):
         self.record = run(self.contract, (("small", 0.100), ("large", 0.105)))
         self.abstains("overlap")
+
+    def test_costs_that_only_touch_still_overlap(self):
+        for attempt in self.record["attempts"]:
+            attempt["cost"] = 0.5 if attempt["route"] == "small" or attempt["session"].endswith("0") else 1.0
+        self.abstains("overlap")
+
+    def test_one_session_cannot_fill_two_repeats(self):
+        attempts = self.record["attempts"]
+        attempts[1] = copy.deepcopy(attempts[0])
+        self.abstains("another attempt's session")
+        attempts[1]["session"] = " " + attempts[0]["session"] + " "
+        self.abstains("another attempt's session")
+        # A session is one launch, so it cannot cover another route or packet either.
+        self.record = run(self.contract)
+        self.record["attempts"][-1]["session"] = self.record["attempts"][0]["session"]
+        self.abstains("another attempt's session")
+        for value in (None, "", "  ", 7, True):
+            self.record = run(self.contract)
+            self.record["attempts"][0]["session"] = value
+            self.abstains("does not name its session")
+
+    def test_judge_rejects_contracts_that_cannot_be_frozen(self):
+        for change in ({"repeats": 1}, {"routes": ["small"]}, {"routes": ["small", "small"]}, {"salt": ""},
+                       {"salt": "A" * 64}, {"salt": None}, {"contract": "other/v9"}, {"limits": []}, {"surprise": 1}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                contract = {**self.contract, **change}
+                metron.judge(contract, run(contract))
+
+    def test_files_with_repeated_keys_or_invalid_numbers_are_refused(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "record.json"
+            for text in ('{"cost": null, "cost": 0.1}', '{"packets": {"a": 1, "a": 2}}',
+                         '{"cost": NaN}', '{"cost": Infinity}'):
+                path.write_text(text, encoding="utf8")
+                with self.subTest(text=text), self.assertRaises(ValueError):
+                    metron.load(path)
+
+    def test_unusable_numbers_abstain_and_output_stays_valid_json(self):
+        self.record["attempts"][0]["cost"] = 10 ** 400
+        self.abstains("cost is unknown")
+        for huge in (1e308, 10 ** 308):
+            with self.subTest(huge=huge):
+                self.record = run(self.contract)
+                for attempt in self.record["attempts"]:
+                    if attempt["route"] == "large":
+                        attempt["cost"] = huge
+                result = self.abstains("total")
+                json.dumps(result, allow_nan=False)
+                self.assertIsNone(result["routes"]["large"]["cost"])
 
     def test_no_correct_route_abstains(self):
         for attempt in self.record["attempts"]:
@@ -139,6 +189,14 @@ class MetronTests(unittest.TestCase):
                 metron.freeze(draft(), work / "nested" / "key.json", [work])
             with self.assertRaisesRegex(ValueError, "workspace"):
                 metron.freeze(draft(), private, [])
+            (root / "file.txt").write_text("x", encoding="utf8")
+            for bad in ("", "  ", root / "wrok", root / "file.txt"):
+                with self.subTest(workspace=bad), self.assertRaisesRegex(ValueError, "workspace"):
+                    metron.freeze(draft(), private, [work, bad])
+            # On Windows, this name would store the key on the workspace folder itself.
+            with self.assertRaisesRegex(ValueError, "file name"):
+                metron.freeze(draft(), root / "work:key.json", [work])
+            self.assertFalse(private.exists())
             receipt = metron.freeze(draft(), private, [work])
             saved = json.loads(private.read_text(encoding="utf8"))
             self.assertEqual(receipt["commitment"], metron.commitment(saved))
@@ -148,6 +206,22 @@ class MetronTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 metron.freeze(draft(), private, [work])
             self.assertEqual(private.read_bytes(), before)
+
+
+    @unittest.skipUnless(os.name == "nt", "Windows gives one folder several spellings")
+    def test_freeze_recognizes_other_spellings_of_a_workspace(self):
+        with tempfile.TemporaryDirectory() as root:
+            work = Path(root).resolve() / "work"
+            work.mkdir()
+            share = "\\\\localhost\\" + str(work).replace(":", "$", 1)
+            for spelling in ("\\\\?\\" + str(work), share):
+                if not os.path.isdir(spelling):
+                    continue  # The administrative share can be off.
+                for key, folder in ((work / "key.json", spelling), (Path(spelling) / "key.json", work)):
+                    with self.subTest(key=str(key), folder=str(folder)), \
+                            self.assertRaisesRegex(ValueError, "workspace|network"):
+                        metron.freeze(draft(), key, [folder])
+            self.assertEqual(list(work.iterdir()), [])
 
 
 if __name__ == "__main__":

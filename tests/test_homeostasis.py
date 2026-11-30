@@ -1,11 +1,13 @@
 import hashlib
 import json
+import os
 from pathlib import Path
 import sqlite3
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import homeostasis as home
 
@@ -102,3 +104,34 @@ home.run(db, 'job')
             home.run(self.db, "job")
         self.assertEqual(home.receipt(self.db, "job")["charged"], 0)
         self.assertEqual(home.run(self.db, "job")["state"], "failed")
+
+    def test_failed_read_charges_the_bytes_already_hashed(self):
+        home.configure(self.db, "one", "a", 10, 10, 10)
+        home.reserve(self.db, "job", "one", "a", self.file, 6)
+        real = os.fdopen
+
+        class FailsAfterFour:
+            def __init__(self, *args, **kwargs):
+                self.file = real(*args, **kwargs)
+                self.reads = 0
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                self.file.close()
+
+            def fileno(self):
+                return self.file.fileno()
+
+            def read(self, size):
+                self.reads += 1
+                if self.reads > 1:
+                    raise OSError("The device stopped")
+                return self.file.read(min(size, 4))
+
+        with mock.patch.object(home.os, "fdopen", FailsAfterFour), self.assertRaisesRegex(OSError, "stopped"):
+            home.run(self.db, "job")
+        row = home.receipt(self.db, "job")
+        self.assertEqual((row["state"], row["charged"], row["measured"]), ("failed", 4, 4))
+        self.assertEqual(home.balances(self.db, "one", "a")[0]["available"], 6)

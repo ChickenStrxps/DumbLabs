@@ -91,6 +91,16 @@ class CampaignObservationTest(unittest.TestCase):
         self.assertEqual(self.cli("consume")["observations"], [])
         self.assertEqual(self.cli("feed")["feed"], feed)
 
+    def test_consume_rechecks_the_grant(self):
+        self.cli("grant", self.cid, "start.running")
+        self.act(self.cid, "start")
+        # Remove only the grant. revoke would also discard the queued event.
+        with self.db:
+            self.db.execute("DELETE FROM aisthesis_grants")
+        self.assertEqual(self.db.execute("SELECT count(*) FROM aisthesis_pending").fetchone(), (1,))
+        self.assertEqual(self.cli("consume"), {"observations": []})
+        self.assertEqual(self.cli("feed")["feed"], [])
+
     def test_producer_rollback_leaves_no_event(self):
         self.cli("grant", self.cid, "start.running")
         with self.assertRaisesRegex(RuntimeError, "abandon"):

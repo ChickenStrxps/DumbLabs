@@ -9,7 +9,9 @@ else. The private contract is not protected from a session that can read its pat
 import argparse
 import json
 import math
+import os
 from pathlib import Path
+import re
 import secrets
 import sys
 
@@ -25,10 +27,21 @@ def is_text(value):
 
 
 def is_amount(value):
-    return type(value) in (int, float) and math.isfinite(value) and value >= 0
+    try:
+        return type(value) in (int, float) and math.isfinite(value) and value >= 0
+    except OverflowError:  # The integer is too large for a float.
+        return False
 
 
-def seal(draft):
+def total(values):
+    """Return the sum, or None if any value or the sum is unusable."""
+    if not all(map(is_amount, values)):
+        return None
+    result = sum(map(float, values))
+    return result if math.isfinite(result) else None
+
+
+def check(draft):
     if not isinstance(draft, dict) or set(draft) != FIELDS:
         raise ValueError("Expected exactly these fields: " + ", ".join(sorted(FIELDS)))
     if not all(is_text(draft[field]) for field in TEXT):
@@ -45,7 +58,22 @@ def seal(draft):
             is_text(name) and isinstance(packet, dict) and set(packet) == {"text", "answer"} and is_text(packet["text"])
             for name, packet in packets.items()):
         raise ValueError("Expected at least two packets, each with text and answer")
+
+
+def seal(draft):
+    check(draft)
     return {**draft, "contract": CONTRACT, "salt": secrets.token_hex(32)}
+
+
+def unseal(contract):
+    """A matching commitment proves which contract was used, not that freeze would accept it."""
+    draft = dict(contract)
+    if draft.pop("contract", None) != CONTRACT:
+        raise ValueError("Expected a " + CONTRACT + " contract")
+    salt = draft.pop("salt", None)
+    if not isinstance(salt, str) or not re.fullmatch(r"[0-9a-f]{64}", salt):
+        raise ValueError("Expected the 64-digit salt from freeze")
+    check(draft)
 
 
 def commitment(contract):
@@ -59,8 +87,17 @@ def prompt(contract, name):
 def freeze(draft, private, workspaces):
     if not workspaces:
         raise ValueError("Name every workspace the tested sessions can use")
+    for workspace in workspaces:
+        # An empty path means the current folder, and a misspelled one protects nothing.
+        if not is_text(os.fspath(workspace)) or not os.path.isdir(workspace):
+            raise ValueError(f"Expected an existing workspace folder, not {str(workspace)!r}")
     private = Path(private).resolve()
-    if any(private.is_relative_to(Path(workspace).resolve()) for workspace in workspaces):
+    # On Windows, the name folder:key.json stores data on the folder itself.
+    if ":" in private.name:
+        raise ValueError("Give the private contract a file name without a colon")
+    # Compare the folders themselves, because one folder can have several names.
+    if any(os.path.samefile(parent, workspace) for parent in private.parents if parent.exists()
+           for workspace in workspaces):
         raise ValueError("Keep the private contract outside every tested workspace")
     contract = seal(draft)
     with private.open("x", encoding="utf8") as file:
@@ -81,10 +118,19 @@ def same(left, right):
 
 
 def judge(contract, record):
+    unseal(contract)
     attempts = record["attempts"]
     problems = []
+    sessions = set()
     cells = {(route, name): [] for route in contract["routes"] for name in contract["packets"]}
     for number, attempt in enumerate(attempts, 1):
+        # Without this, one run copied into two rows would look like two repeats.
+        session = attempt["session"].strip() if is_text(attempt["session"]) else None
+        if session is None:
+            problems.append(f"Attempt {number} does not name its session")
+        elif session in sessions:
+            problems.append(f"Attempt {number} reuses another attempt's session")
+        sessions.add(session)
         cell = cells.get((attempt["route"], attempt["packet"]))
         if cell is None:
             problems.append(f"Attempt {number} is unplanned")
@@ -114,10 +160,13 @@ def judge(contract, record):
             problems.append(f"The acquisition cost for {route} is unknown")
         costs = [setup, *(a["cost"] for a in runs)]
         times = [a["seconds"] for a in runs]
+        for kind, values in (("cost", costs), ("time", times)):
+            if all(map(is_amount, values)) and total(values) is None:
+                problems.append(f"The total {kind} for {route} is too large to compare")
         routes[route] = {"attempts": len(runs), "exact": exact, "wrong": len(finished) - exact,
                          "unfinished": len(runs) - len(finished),
-                         "cost": sum(costs) if all(map(is_amount, costs)) else None,
-                         "seconds": sum(times) if all(map(is_amount, times)) else None}
+                         "cost": total(costs),
+                         "seconds": total(times)}
 
     winner = None
     if not problems:
@@ -140,8 +189,19 @@ def judge(contract, record):
             "route": winner, "routes": routes, "problems": problems, "limits": contract["limits"]}
 
 
+def unique(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("A JSON object repeats a key")
+    return result
+
+
+def invalid(constant):
+    raise ValueError(constant + " is not valid JSON")
+
+
 def load(path):
-    return json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    return json.loads(Path(path).read_text(encoding="utf-8-sig"), object_pairs_hook=unique, parse_constant=invalid)
 
 
 def main():
@@ -162,7 +222,7 @@ def main():
 
 if __name__ == "__main__":
     try:
-        print(json.dumps(main()))
+        print(json.dumps(main(), allow_nan=False))
     except (ValueError, OSError) as error:
         sys.exit(str(error))
     except (KeyError, TypeError, AttributeError) as error:

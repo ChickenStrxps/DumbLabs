@@ -3,7 +3,8 @@ import argparse
 from graphlib import TopologicalSorter
 from html import escape
 import json
-from pathlib import Path
+import os
+from pathlib import Path, PurePosixPath
 import sqlite3
 import subprocess
 import sys
@@ -15,15 +16,31 @@ ROOT = Path(__file__).resolve().parent
 REGISTRY = ROOT / "docs/ascension/registry.json"
 STATES = ("Proposed", "Blocked", "Experimental", "Implemented", "Independently verified",
           "Integrated", "Released", "Regressed", "Superseded")
+MET = ("Implemented", "Independently verified", "Integrated", "Released")
 
 
 def git(repo, *args):
-    return subprocess.check_output(["git", "--no-replace-objects", "-C", str(repo), *args],
-                                   timeout=20)
+    # Inherited settings such as GIT_DIR can point Git at another repository.
+    env = {key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")}
+    return subprocess.check_output(["git", "--no-replace-objects", "--literal-pathspecs", "-C", str(repo), *args],
+                                   timeout=20, env=env)
+
+
+def is_text(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def is_inside(path):
+    """Accept only a plain path inside the repository, written the way Git lists it."""
+    parts = PurePosixPath(path).parts
+    return (path == "/".join(parts) and not {"", "..", "/"} & set(parts)
+            and ".git" not in [part.lower() for part in parts]  # Windows ignores case.
+            and not any(c in "\\:*?\0" or "\ud800" <= c <= "\udfff" for c in path) and bool(parts))
 
 
 def committed(repo, revision, paths):
     # Only declared evidence inputs are needed, even for large worktrees.
+    paths = [p for p in paths if is_inside(p)]
     if not paths:
         return {}
     raw = git(repo, "ls-tree", "-rz", revision, "--", *sorted(paths))
@@ -33,8 +50,21 @@ def committed(repo, revision, paths):
 
 def blobs(repo, paths):
     """Return the Git blob ID of each file as it is on disk."""
-    found = [p for p in sorted(paths) if (Path(repo) / p).is_file()]
+    found = [p for p in sorted(paths) if is_inside(p) and (Path(repo) / p).is_file()]
     return dict(zip(found, git(repo, "hash-object", "--", *found).decode().split())) if found else {}
+
+
+def tagged(repo, name):
+    """Return the commit of the tag with exactly this name."""
+    # Compare names here. Git would accept v1~1, and on Windows it would accept V1 for v1.
+    # Text that is not valid UTF-8 becomes ?, which no tag name can contain.
+    if not is_text(name) or ("refs/tags/" + name).encode(errors="replace") not in git(
+            repo, "for-each-ref", "--format=%(refname)", "refs/tags").splitlines():
+        return None
+    try:
+        return git(repo, "rev-parse", "--verify", "--quiet", "refs/tags/" + name + "^{commit}").decode().strip()
+    except subprocess.CalledProcessError:
+        return None
 
 
 def assess(repo, node, disk, head):
@@ -43,7 +73,7 @@ def assess(repo, node, disk, head):
     if claim not in STATES:
         raise ValueError(f"{node['id']} needs a state: " + ", ".join(STATES))
     if claim in ("Blocked", "Regressed", "Superseded"):
-        if not node.get("reason"):
+        if not is_text(node.get("reason")):
             raise ValueError(f"{node['id']} needs a reason for {claim}")
         return claim, []
     if claim == "Proposed":
@@ -57,21 +87,22 @@ def assess(repo, node, disk, head):
     if claim in ("Experimental", "Implemented"):
         return claim, []
     # A review covers the exact bytes the reviewer saw.
-    review = node.get("review", {})
-    stale = [p for p in paths if not review.get("by") or review.get("blobs", {}).get(p) != disk[p]]
+    review = node.get("review")
+    seen = review.get("blobs") if isinstance(review, dict) and is_text(review.get("by")) else None
+    stale = [p for p in paths if not isinstance(seen, dict) or seen.get(p) != disk[p]]
     if stale:
         return "Implemented", stale
     if claim == "Independently verified":
         return claim, []
     local = [p for p in paths if disk[p] != head.get(p)]
-    if local or not node.get("integration"):
+    if local or not is_text(node.get("integration")):
         return "Independently verified", local
     if claim == "Integrated":
         return claim, []
-    tag = node.get("release")
-    if not tag or not git(repo, "tag", "--list", tag).strip():
+    release = tagged(repo, node.get("release"))
+    if not release:
         return "Integrated", []
-    released = committed(repo, "refs/tags/" + tag, paths)
+    released = committed(repo, release, paths)
     changed = [p for p in paths if released.get(p) != disk[p]]
     return ("Integrated", changed) if changed else (claim, [])
 
@@ -83,6 +114,11 @@ def roadmap(repo=ROOT, registry=REGISTRY):
     if len(graph) != len(nodes) or any(deps - graph.keys() for deps in graph.values()):
         raise ValueError("Duplicate or unknown roadmap dependency")
     order = tuple(TopologicalSorter(graph).static_order())
+    for node in nodes:
+        for field in ("baseline_paths", "paths"):
+            value = node.get(field, [])
+            if not isinstance(value, list) or not all(isinstance(p, str) for p in value):
+                raise ValueError(f"{node['id']} needs a list of text for {field}")
     paths = {p for r in nodes for p in [*r.get("baseline_paths", []), *r.get("paths", [])]}
     rev = git(repo, "rev-parse", "HEAD").decode().strip()
     original = committed(repo, spec["baseline"], paths)
@@ -100,6 +136,10 @@ def roadmap(repo=ROOT, registry=REGISTRY):
         rows.append({**node, "claimed_state": node["state"], "state": state, "recheck": recheck,
                      "baseline_drift": changed, "uncommitted": [p for p in used if disk.get(p) != head.get(p)],
                      "downstream_milestones": len(descendants[node["id"]])})
+    states = {row["id"]: row["state"] for row in rows}
+    for row in rows:
+        # A requirement does not change a state, but a weak one must be visible.
+        row["unmet_requirements"] = [r for r in row["requires"] if states[r] not in MET]
     rows.sort(key=lambda r: (bool(r["requires"]), -r["downstream_milestones"], r["id"]))
     return {"contract": "odyssey.roadmap/v2", "source_commit": rev,
             "baseline_commit": spec["baseline"], "registry_digest": synapse.digest(spec),
@@ -155,6 +195,8 @@ def render(result):
         if node["recheck"]:
             parts.append("<p>" + escape(node["claimed_state"]) + " needs a recheck · " +
                          escape(", ".join(node["recheck"])) + "</p>")
+        if node["unmet_requirements"]:
+            parts.append("<p>Unmet requirements · " + escape(", ".join(node["unmet_requirements"])) + "</p>")
         if node["uncommitted"]:
             parts.append("<p>Not committed · " + escape(", ".join(node["uncommitted"])) + "</p>")
         if node["baseline_drift"]:
@@ -196,3 +238,5 @@ if __name__ == "__main__":
         main()
     except (ValueError, sqlite3.Error, OSError, subprocess.SubprocessError) as exc:
         sys.exit(str(exc))
+    except (KeyError, TypeError, AttributeError) as exc:
+        sys.exit("Invalid registry: " + repr(exc))

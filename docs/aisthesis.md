@@ -15,7 +15,7 @@ python -B aisthesis.py --db DB revoke roadmap CAMPAIGN
 
 Use the final `cursor` returned by a page for the next read. Pages contain up to 128 rows. A repeated grant adds event kinds. Revocation discards pending work for the named campaign and consumer and preserves their acknowledged feed history. Subscribing again starts with future head changes. Each feed reference expands to `aisthesis.observation/v1` through the existing evidence store.
 
-The effect covered by crash recovery is publication to this SQLite feed. A caller controls when its worker drains the queue. Delivery latency includes that interval. The consumer label is a local selector. Filesystem access to the entire database remains the trust boundary. Queue depth can grow while a consumer is offline. This source covers campaign state transitions. Initial preparation, feedback branches, cross-machine delivery and external side effects remain outside the experiment.
+The effect covered by crash recovery is publication to this SQLite feed. A caller controls when its worker drains the queue. Delivery latency includes that interval. The consumer label is a local selector. Filesystem access to the entire database remains the trust boundary. Queue depth can grow while a consumer is offline. This source covers campaign state transitions. Until the first `grant` creates its tables, `consume`, `feed` and `revoke` stop with a `no such table` error. Initial preparation, feedback branches, cross-machine delivery and external side effects remain outside the experiment.
 
 ## Reproduce the failure and recovery
 
@@ -25,7 +25,7 @@ From a Git checkout of DumbLabs, run:
 python -B -m unittest discover -s tests -p test_aisthesis.py -v
 ```
 
-The test prepares campaigns against the checked-out repository’s committed `campaign.py`, opens a new SQLite database, and publishes real state changes with campaign approvals. A subprocess exits after inserting the observation and before deleting the pending event. Two new processes race to consume the recovered queue. The test also redelivers a previously acknowledged envelope, rolls back a producer transaction, skips an unsubscribed source and an unselected event kind, and revokes a grant with pending work. It checks the feed’s exact event IDs, order, uniqueness and evidence hashes.
+The test prepares campaigns against the checked-out repository’s committed `campaign.py`, opens a new SQLite database, and publishes real state changes with campaign approvals. A subprocess exits after inserting the observation and before deleting the pending event. Two new processes race to consume the recovered queue. The test also redelivers a previously acknowledged envelope, rolls back a producer transaction, skips an unsubscribed source and an unselected event kind, removes a grant that has a queued event, and revokes a grant with pending work. It checks the feed’s exact event IDs, order, uniqueness and evidence hashes.
 
 ## Local cost
 

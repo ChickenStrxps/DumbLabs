@@ -1,8 +1,10 @@
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 import odyssey
 
@@ -88,6 +90,57 @@ class OdysseyTests(unittest.TestCase):
         self.commit()
         self.assertEqual(self.plan()["Base"]["state"], "Implemented")
 
+    def test_blank_or_malformed_evidence_does_not_count(self):
+        self.node.update(state="Integrated", integration="A fresh thread used it")
+        for by in ("  ", True, 1, ["name"]):
+            self.review()
+            self.node["review"]["by"] = by
+            self.assertEqual(self.plan()["Base"]["state"], "Implemented", by)
+        for review in (None, [], "done", {"by": "someone"}, {"by": "someone", "blobs": None}):
+            self.node["review"] = review
+            self.assertEqual(self.plan()["Base"]["state"], "Implemented", review)
+        self.review()
+        for text in ("  ", True, 1, ["used"], None):
+            self.node["integration"] = text
+            self.assertEqual(self.plan()["Base"]["state"], "Independently verified", text)
+        self.node["state"] = "Blocked"
+        for reason in ("  ", True, ["why"]):
+            self.node["reason"] = reason
+            with self.assertRaisesRegex(ValueError, "Base needs a reason"):
+                self.plan()
+
+    def test_unsafe_paths_only_drop_their_own_item(self):
+        outside = self.root.parent / "outside-odyssey.txt"
+        outside.write_text("x", encoding="utf8")
+        self.addCleanup(outside.unlink)
+        self.spec["delivery"][0].update(state="Implemented", paths=["tool.py"])
+        for path in ("../" + outside.name, str(outside), ":(glob)*.py", "*.py", "", "./base.py", ".git/HEAD", ".GIT/HEAD",
+                     chr(0xD800)):
+            self.node["paths"] = ["base.py", path]
+            items = self.plan()
+            self.assertEqual((items["Base"]["state"], items["Ship"]["state"]), ("Proposed", "Implemented"), path)
+            self.assertIn(path, items["Base"]["recheck"])
+        for paths in ("base.py", [1], {"base.py": 1}):
+            self.node["paths"] = paths
+            with self.assertRaisesRegex(ValueError, "Base"):
+                self.plan()
+
+    def test_inherited_git_settings_cannot_change_the_repository(self):
+        with tempfile.TemporaryDirectory() as other:
+            subprocess.check_call(["git", "init", "-q", other])
+            with mock.patch.dict(os.environ, {"GIT_DIR": str(Path(other) / ".git")}):
+                head = odyssey.git(self.root, "rev-parse", "HEAD").decode().strip()
+        self.assertEqual(head, self.git("rev-parse", "HEAD"))
+
+    def test_weaker_requirements_are_listed(self):
+        self.spec["delivery"][0].update(state="Implemented", paths=["tool.py"])
+        self.assertEqual(self.plan()["Ship"]["unmet_requirements"], [])
+        self.node["reason"] = "Named cause"
+        for state in ("Proposed", "Blocked", "Experimental", "Regressed", "Superseded"):
+            self.node["state"] = state
+            item = self.plan()["Ship"]
+            self.assertEqual((item["state"], item["unmet_requirements"]), ("Implemented", ["Base"]), state)
+
     def test_integration_needs_evidence_and_committed_files(self):
         self.node.update(state="Integrated", integration="A fresh thread used it")
         self.write("base.py", "two\n")
@@ -108,6 +161,31 @@ class OdysseyTests(unittest.TestCase):
         self.commit()
         self.review()
         self.assertEqual(self.plan()["Base"]["state"], "Integrated")
+
+    def test_release_needs_one_exact_commit_tag(self):
+        self.node.update(state="Released", integration="A fresh thread used it")
+        self.review()
+        self.git("tag", "v1")
+        self.git("tag", "blob", "HEAD:base.py")
+        self.git("tag", "-am", "note", "annotated")
+        for release in ("v*", "--help", "-d", "v1~0", "v1^{commit}", "v2", "V1", "blob", "", "  ", True, ["v1"],
+                        chr(0xD800)):
+            self.node["release"] = release
+            self.assertEqual(self.plan()["Base"]["state"], "Integrated", release)
+        for release in ("v1", "annotated"):
+            self.node["release"] = release
+            self.assertEqual(self.plan()["Base"]["state"], "Released", release)
+        self.assertEqual(self.git("tag").split(), ["annotated", "blob", "v1"])
+
+    def test_a_tag_name_that_is_not_utf8_is_harmless(self):
+        self.review()
+        self.node.update(state="Released", integration="Checked by hand", release="v1")
+        self.git("tag", "v1")
+        commit = self.git("rev-parse", "HEAD").encode()
+        with (self.root / ".git/packed-refs").open("ab") as file:
+            file.write(commit + b" refs/tags/v\xff\n")
+        self.assertIn(b"refs/tags/v\xff", odyssey.git(self.root, "for-each-ref", "--format=%(refname)"))
+        self.assertEqual(self.plan()["Base"]["state"], "Released")
 
     def test_untracked_and_modified_files_are_visible(self):
         self.write("base.py", "local edit\n")
@@ -138,12 +216,14 @@ class OdysseyTests(unittest.TestCase):
             self.assertIn(parent, spec["relationships"][child])
 
     def test_html_shows_the_state_and_escapes_text(self):
-        self.node.update(state="Blocked", reason="<script>")
+        self.node.update(state="Blocked", reason="<script>", acceptance="<script>")
+        self.spec["delivery"][0]["acceptance"] = "<script>"
         registry = self.root / "registry.json"
         registry.write_text(json.dumps(self.spec), encoding="utf8")
         page = odyssey.render(odyssey.roadmap(self.root, registry))
         self.assertIn("Blocked", page)
-        self.assertIn("&lt;script&gt;", page)
+        self.assertEqual(page.count("&lt;script&gt;"), 3)
+        self.assertIn("Unmet requirements · Base", page)
         self.assertNotIn("<script>", page)
 
 

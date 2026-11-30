@@ -29,6 +29,7 @@ command and fix the table. Do not claim or call anything marked **Not yet**.
 | **Kosmos** | Indexes committed paths and Cortex records, compares catalogs and applies explicit grouping preferences | Ecosystem-wide event subscriptions and qualified model escalation |
 | **Eidos** | Compiles catalog views and README, checks manifest drift and remembers explicit presentation choices | Measured comprehension and satisfaction |
 | **DumbMCP** | A host can publish individual campaigns, Eidos views, catalog pages, Cortex findings and pinned Synapse evidence to a real T3 reader via SDK | Native registration in ordinary T3 threads and remote mutation approval |
+| **DumbMCP thread tools** | When added to a client, gives a thread read-only `cortex.find`, `cortex.read` and `darvis.status`. Two agent threads used an earlier version through a temporary entry. The current version has only passed local tests. | Permanent setup, more than one kind of client, restart tests or measured startup cost |
 | **Releases** | Packaging and channel code | Installed Stable or Labs builds, a `labs` branch, a running nightly, or tested upgrade and rollback |
 
 ## Modes
