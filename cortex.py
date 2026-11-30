@@ -69,11 +69,17 @@ def check(finding):
 def save(db, finding):
     check(finding)
     with synapse.transaction(db):
+        original = synapse.digest({**finding, "contract": CONTRACT})
+        if db.execute("SELECT 1 FROM findings WHERE handle=?", (original,)).fetchone():
+            return {"handle": original, "saved": False}
         tags = list(finding.get("tags", []))
+        replaced = []
         for old in finding.get("supersedes", []):
-            row = db.execute("SELECT payload FROM artifacts JOIN findings USING (handle) WHERE handle=?", (old,)).fetchone()
+            row = db.execute("SELECT payload, replaced_by FROM artifacts JOIN findings USING (handle) WHERE handle=?", (old,)).fetchone()
             if not row:
                 raise ValueError("Unknown finding in supersedes")
+            if row[1]:
+                replaced.append(row[1])
             # Keep the old tags so searches that found the old finding still work.
             tags += [tag for tag in json.loads(row[0]).get("tags", []) if tag not in tags]
         if tags:
@@ -81,6 +87,10 @@ def save(db, finding):
             check(finding)
         handle = synapse.put(db, {**finding, "contract": CONTRACT})
         new = db.execute("INSERT OR IGNORE INTO findings VALUES (?,?,NULL)", (handle, time.time())).rowcount
+        if not new:
+            return {"handle": handle, "saved": False}
+        if replaced:
+            raise ValueError("Predecessor already replaced by " + ", ".join(replaced))
         for old in finding.get("supersedes", []):
             db.execute("UPDATE findings SET replaced_by=? WHERE handle=?", (handle, old))
     return {"handle": handle, "saved": bool(new)}
@@ -98,20 +108,28 @@ def read(db, handle):
 
 
 def search(db, query, limit=10):
-    """Rank current records by matching words. A hit needs half of the words, or two if that is fewer."""
+    """Rank current records by matching words. Require both terms for two-word queries and two matches for longer queries."""
     wanted = words(query) - FILLER
     if not wanted:
         raise ValueError("Expected at least one search word besides filler such as how, the or best")
-    needed = min(2, (len(wanted) + 1) // 2)
+    needed = min(2, len(wanted))
     hits = []
     rows = db.execute("SELECT a.handle, a.payload, f.saved, f.replaced_by FROM artifacts a "
                       "LEFT JOIN findings f ON f.handle=a.handle").fetchall()
+    # Older corrections did not copy tags. Index their ancestors without rewriting content-addressed payloads.
+    inherited = {}
+    successors = {h: successor for h, _, _, successor in rows if successor}
+    for ancestor, payload, _, successor in rows:
+        if successor:
+            while successor in successors:
+                successor = successors[successor]
+            inherited.setdefault(successor, set()).update(json.loads(payload).get("tags", []))
     for handle, payload, saved, replaced in rows:
         card = json.loads(payload)
         if replaced or card.get("contract") not in (CONTRACT, "evolution/v1"):
             continue
         if card["contract"] == CONTRACT:
-            text = " ".join([card["project"], card["claim"], card.get("next", ""), *card.get("tags", [])])
+            text = " ".join([card["project"], card["claim"], card.get("next", ""), *card.get("tags", []), *inherited.get(handle, ())])
             brief = {"project": card["project"], "claim": card["claim"], "status": card["status"]}
             if card.get("next"):
                 brief["next"] = card["next"]

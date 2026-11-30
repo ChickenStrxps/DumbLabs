@@ -52,6 +52,22 @@ class CortexTest(unittest.TestCase):
         self.assertEqual(cortex.read(self.db, saved["handle"])["tags"], ["axiom", "brief", "handoff"])
         self.assertEqual(cortex.save(self.db, third), {"handle": saved["handle"], "saved": False})
 
+    def test_stale_replacements_and_historical_tags(self):
+        old = cortex.save(self.db, finding(tags=["jet", "engine"]))["handle"]
+        # Insert the record produced by the original writer, which omitted inherited tags.
+        legacy = finding(claim="Throttle corrected", supersedes=[old])
+        with cortex.synapse.transaction(self.db):
+            handle = cortex.synapse.put(self.db, {**legacy, "contract": cortex.CONTRACT})
+            self.db.execute("INSERT INTO findings VALUES (?,1,NULL)", (handle,))
+            self.db.execute("UPDATE findings SET replaced_by=? WHERE handle=?", (handle, old))
+        latest = cortex.save(self.db, finding(claim="Throttle verified", supersedes=[handle]))["handle"]
+        self.assertEqual(cortex.save(self.db, legacy), {"handle": handle, "saved": False})
+        with self.assertRaisesRegex(ValueError, handle):
+            cortex.save(self.db, finding(claim="Conflicting correction", supersedes=[old]))
+        self.assertEqual([r["handle"] for r in cortex.search(self.db, "jet engine")], [latest])
+        self.assertEqual(cortex.search(self.db, "jet skis"), [])
+        self.assertEqual(cortex.search(self.db, "table tennis"), [])
+
     def test_failed_searches_stay_listed_until_a_finding_answers_them(self):
         for query in ("wheel arches", "Arches wheel"):
             self.assertEqual(cortex.find(self.db, query)["hits"], [])
