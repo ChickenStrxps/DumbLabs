@@ -1,0 +1,490 @@
+{
+  "protocol": "amortized exact-token v1",
+  "evaluator_sha256": "8ca45991444c1ceacd99f817622ef942fd4196bd0a98a94eb9075357e5ce4100",
+  "candidate_sha256_before": "16146e04c6dc23a74f0476a84cfaaef59b1a9f3a3c92965600b32593979b3cd7",
+  "candidate_sha256_after": "16146e04c6dc23a74f0476a84cfaaef59b1a9f3a3c92965600b32593979b3cd7",
+  "candidate_commit": "2fe23d76965a93c7e93340ae04ee85fef15451ca",
+  "candidate_tree": "0317de4ce077a1308ab3a7e23cfa4e8fefd9c1ee",
+  "corpus_commits": [
+    "f7c20eb0e3ea2953d57215ec31a974526aa261da",
+    "e1841670821264088a71b8ceb54c21e52e085e8a",
+    "56ac7ab140f70421b723860ed65b418526f46fde"
+  ],
+  "corpus_trees": [
+    "db68b42d4b460d341accfae986291ad734ce9336",
+    "0e3128675bc0bb1eb24d5f14dca1069e3f94e965",
+    "16d0686169e04f0d89bf6e636a028a465cb6f063"
+  ],
+  "seed": 913,
+  "arm_order": [
+    "ecosystem",
+    "domain",
+    "project",
+    "always_index",
+    "conventional"
+  ],
+  "runs": {
+    "ecosystem": {
+      "setup_ns": 251795700,
+      "rounds": [
+        {
+          "batch": 0,
+          "repository": "luau-studio-patch",
+          "queries": 1,
+          "selected": "index",
+          "elapsed_ns": 85857000,
+          "correct": true,
+          "cumulative_ns": 407200700
+        },
+        {
+          "batch": 1,
+          "repository": "luau-studio-patch",
+          "queries": 34,
+          "selected": "index",
+          "elapsed_ns": 89829200,
+          "correct": true,
+          "cumulative_ns": 497029900
+        },
+        {
+          "batch": 2,
+          "repository": "TheForgeSplitter",
+          "queries": 35,
+          "selected": "index",
+          "elapsed_ns": 39884200,
+          "correct": true,
+          "cumulative_ns": 536914100
+        },
+        {
+          "batch": 3,
+          "repository": "luau-studio-patch",
+          "queries": 36,
+          "selected": "index",
+          "elapsed_ns": 91971200,
+          "correct": true,
+          "cumulative_ns": 628885300
+        },
+        {
+          "batch": 4,
+          "repository": "TheForgeSplitter",
+          "queries": 37,
+          "selected": "index",
+          "elapsed_ns": 40200400,
+          "correct": true,
+          "cumulative_ns": 669085700
+        },
+        {
+          "batch": 5,
+          "repository": "luau-studio-patch",
+          "queries": 38,
+          "selected": "index",
+          "elapsed_ns": 93608600,
+          "correct": true,
+          "cumulative_ns": 762694300
+        },
+        {
+          "batch": 6,
+          "repository": "TheForgeSplitter",
+          "queries": 39,
+          "selected": "index",
+          "elapsed_ns": 40952000,
+          "correct": true,
+          "cumulative_ns": 803646300
+        },
+        {
+          "batch": 7,
+          "repository": "luau-studio-patch",
+          "queries": 40,
+          "selected": "index",
+          "elapsed_ns": 97425700,
+          "correct": true,
+          "cumulative_ns": 901072000
+        }
+      ],
+      "startup_and_process_overhead_ns": 69548000,
+      "total_ns": 901072000
+    },
+    "domain": {
+      "setup_ns": 244442400,
+      "rounds": [
+        {
+          "batch": 0,
+          "repository": "luau-studio-patch",
+          "queries": 1,
+          "selected": "index",
+          "elapsed_ns": 86520300,
+          "correct": true,
+          "cumulative_ns": 404177500
+        },
+        {
+          "batch": 1,
+          "repository": "luau-studio-patch",
+          "queries": 34,
+          "selected": "index",
+          "elapsed_ns": 91442700,
+          "correct": true,
+          "cumulative_ns": 495620200
+        },
+        {
+          "batch": 2,
+          "repository": "TheForgeSplitter",
+          "queries": 35,
+          "selected": "index",
+          "elapsed_ns": 40795800,
+          "correct": true,
+          "cumulative_ns": 536416000
+        },
+        {
+          "batch": 3,
+          "repository": "luau-studio-patch",
+          "queries": 36,
+          "selected": "index",
+          "elapsed_ns": 91933000,
+          "correct": true,
+          "cumulative_ns": 628349000
+        },
+        {
+          "batch": 4,
+          "repository": "TheForgeSplitter",
+          "queries": 37,
+          "selected": "index",
+          "elapsed_ns": 40534000,
+          "correct": true,
+          "cumulative_ns": 668883000
+        },
+        {
+          "batch": 5,
+          "repository": "luau-studio-patch",
+          "queries": 38,
+          "selected": "index",
+          "elapsed_ns": 91891000,
+          "correct": true,
+          "cumulative_ns": 760774000
+        },
+        {
+          "batch": 6,
+          "repository": "TheForgeSplitter",
+          "queries": 39,
+          "selected": "index",
+          "elapsed_ns": 41879100,
+          "correct": true,
+          "cumulative_ns": 802653100
+        },
+        {
+          "batch": 7,
+          "repository": "luau-studio-patch",
+          "queries": 40,
+          "selected": "index",
+          "elapsed_ns": 94696200,
+          "correct": true,
+          "cumulative_ns": 897349300
+        }
+      ],
+      "startup_and_process_overhead_ns": 73214800,
+      "total_ns": 897349300
+    },
+    "project": {
+      "setup_ns": 237859100,
+      "rounds": [
+        {
+          "batch": 0,
+          "repository": "luau-studio-patch",
+          "queries": 1,
+          "selected": "scan",
+          "elapsed_ns": 88705400,
+          "correct": true,
+          "cumulative_ns": 397509700
+        },
+        {
+          "batch": 1,
+          "repository": "luau-studio-patch",
+          "queries": 34,
+          "selected": "scan",
+          "elapsed_ns": 105966100,
+          "correct": true,
+          "cumulative_ns": 503475800
+        },
+        {
+          "batch": 2,
+          "repository": "TheForgeSplitter",
+          "queries": 35,
+          "selected": "scan",
+          "elapsed_ns": 42826900,
+          "correct": true,
+          "cumulative_ns": 546302700
+        },
+        {
+          "batch": 3,
+          "repository": "luau-studio-patch",
+          "queries": 36,
+          "selected": "scan",
+          "elapsed_ns": 104971500,
+          "correct": true,
+          "cumulative_ns": 651274200
+        },
+        {
+          "batch": 4,
+          "repository": "TheForgeSplitter",
+          "queries": 37,
+          "selected": "scan",
+          "elapsed_ns": 42214000,
+          "correct": true,
+          "cumulative_ns": 693488200
+        },
+        {
+          "batch": 5,
+          "repository": "luau-studio-patch",
+          "queries": 38,
+          "selected": "scan",
+          "elapsed_ns": 105050400,
+          "correct": true,
+          "cumulative_ns": 798538600
+        },
+        {
+          "batch": 6,
+          "repository": "TheForgeSplitter",
+          "queries": 39,
+          "selected": "scan",
+          "elapsed_ns": 43763000,
+          "correct": true,
+          "cumulative_ns": 842301600
+        },
+        {
+          "batch": 7,
+          "repository": "luau-studio-patch",
+          "queries": 40,
+          "selected": "scan",
+          "elapsed_ns": 107409300,
+          "correct": true,
+          "cumulative_ns": 949710900
+        }
+      ],
+      "startup_and_process_overhead_ns": 70945200,
+      "total_ns": 949710900
+    },
+    "always_index": {
+      "setup_ns": 600,
+      "rounds": [
+        {
+          "batch": 0,
+          "repository": "luau-studio-patch",
+          "queries": 1,
+          "selected": "index",
+          "elapsed_ns": 81835400,
+          "correct": true,
+          "cumulative_ns": 152500800
+        },
+        {
+          "batch": 1,
+          "repository": "luau-studio-patch",
+          "queries": 34,
+          "selected": "index",
+          "elapsed_ns": 92052000,
+          "correct": true,
+          "cumulative_ns": 244552800
+        },
+        {
+          "batch": 2,
+          "repository": "TheForgeSplitter",
+          "queries": 35,
+          "selected": "index",
+          "elapsed_ns": 40860400,
+          "correct": true,
+          "cumulative_ns": 285413200
+        },
+        {
+          "batch": 3,
+          "repository": "luau-studio-patch",
+          "queries": 36,
+          "selected": "index",
+          "elapsed_ns": 90760900,
+          "correct": true,
+          "cumulative_ns": 376174100
+        },
+        {
+          "batch": 4,
+          "repository": "TheForgeSplitter",
+          "queries": 37,
+          "selected": "index",
+          "elapsed_ns": 40247800,
+          "correct": true,
+          "cumulative_ns": 416421900
+        },
+        {
+          "batch": 5,
+          "repository": "luau-studio-patch",
+          "queries": 38,
+          "selected": "index",
+          "elapsed_ns": 89953400,
+          "correct": true,
+          "cumulative_ns": 506375300
+        },
+        {
+          "batch": 6,
+          "repository": "TheForgeSplitter",
+          "queries": 39,
+          "selected": "index",
+          "elapsed_ns": 41112600,
+          "correct": true,
+          "cumulative_ns": 547487900
+        },
+        {
+          "batch": 7,
+          "repository": "luau-studio-patch",
+          "queries": 40,
+          "selected": "index",
+          "elapsed_ns": 92541400,
+          "correct": true,
+          "cumulative_ns": 640029300
+        }
+      ],
+      "startup_and_process_overhead_ns": 70664800,
+      "total_ns": 640029300
+    },
+    "conventional": {
+      "setup_ns": 600,
+      "rounds": [
+        {
+          "batch": 0,
+          "repository": "luau-studio-patch",
+          "queries": 1,
+          "selected": "scan",
+          "elapsed_ns": 81731700,
+          "correct": true,
+          "cumulative_ns": 151195300
+        },
+        {
+          "batch": 1,
+          "repository": "luau-studio-patch",
+          "queries": 34,
+          "selected": "scan",
+          "elapsed_ns": 103732300,
+          "correct": true,
+          "cumulative_ns": 254927600
+        },
+        {
+          "batch": 2,
+          "repository": "TheForgeSplitter",
+          "queries": 35,
+          "selected": "scan",
+          "elapsed_ns": 43333200,
+          "correct": true,
+          "cumulative_ns": 298260800
+        },
+        {
+          "batch": 3,
+          "repository": "luau-studio-patch",
+          "queries": 36,
+          "selected": "scan",
+          "elapsed_ns": 105368500,
+          "correct": true,
+          "cumulative_ns": 403629300
+        },
+        {
+          "batch": 4,
+          "repository": "TheForgeSplitter",
+          "queries": 37,
+          "selected": "scan",
+          "elapsed_ns": 43022300,
+          "correct": true,
+          "cumulative_ns": 446651600
+        },
+        {
+          "batch": 5,
+          "repository": "luau-studio-patch",
+          "queries": 38,
+          "selected": "scan",
+          "elapsed_ns": 106513600,
+          "correct": true,
+          "cumulative_ns": 553165200
+        },
+        {
+          "batch": 6,
+          "repository": "TheForgeSplitter",
+          "queries": 39,
+          "selected": "scan",
+          "elapsed_ns": 45481000,
+          "correct": true,
+          "cumulative_ns": 598646200
+        },
+        {
+          "batch": 7,
+          "repository": "luau-studio-patch",
+          "queries": 40,
+          "selected": "scan",
+          "elapsed_ns": 110668600,
+          "correct": true,
+          "cumulative_ns": 709314800
+        }
+      ],
+      "startup_and_process_overhead_ns": 69463000,
+      "total_ns": 709314800
+    }
+  },
+  "comparisons": {
+    "project": {
+      "difference_vs_scan_ns": [
+        246314400,
+        248548200,
+        248041900,
+        247644900,
+        246836600,
+        245373400,
+        243655400,
+        240396100
+      ],
+      "first_crossover_batch": null,
+      "sustained_crossover_batch": null,
+      "final_difference_vs_scan_ns": 240396100,
+      "final_difference_vs_always_index_ns": 309681600
+    },
+    "domain": {
+      "difference_vs_scan_ns": [
+        252982200,
+        240692600,
+        238155200,
+        224719700,
+        222231400,
+        207608800,
+        204006900,
+        188034500
+      ],
+      "first_crossover_batch": null,
+      "sustained_crossover_batch": null,
+      "final_difference_vs_scan_ns": 188034500,
+      "final_difference_vs_always_index_ns": 257320000
+    },
+    "ecosystem": {
+      "difference_vs_scan_ns": [
+        256005400,
+        242102300,
+        238653300,
+        225256000,
+        222434100,
+        209529100,
+        205000100,
+        191757200
+      ],
+      "first_crossover_batch": null,
+      "sustained_crossover_batch": null,
+      "final_difference_vs_scan_ns": 191757200,
+      "final_difference_vs_always_index_ns": 261042700
+    },
+    "always_index": {
+      "difference_vs_scan_ns": [
+        1305500,
+        -10374800,
+        -12847600,
+        -27455200,
+        -30229700,
+        -46789900,
+        -51158300,
+        -69285500
+      ],
+      "first_crossover_batch": 1,
+      "sustained_crossover_batch": 1,
+      "final_difference_vs_scan_ns": -69285500,
+      "final_difference_vs_always_index_ns": 0
+    }
+  },
+  "limits": "Independent regex oracle charged per batch and training; one-query stress is batch 0; OS caches not cleared; persisted observations reopened each task; indexes rebuilt per task; subprocess startup charged; 8 distinct batches on two true held-out repositories, not eight repositories; no memory, dollar, or whole-agent measurement. Negative differences mean faster than scan. Timing includes git acquisition, verification and Python process overhead; source and query counts are bounded by pinned files and batches."
+}
