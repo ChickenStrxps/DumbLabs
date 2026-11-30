@@ -1,4 +1,4 @@
-﻿"""Versioned organization of Git snapshots and explicit DARVIS resource records."""
+"""Versioned organization of Git snapshots and explicit DARVIS resource records."""
 import argparse
 from collections import defaultdict
 import json
@@ -14,22 +14,22 @@ KINDS = set("repository file documentation finding thread task configuration too
 
 def classify(path):
     p = PurePosixPath(path.lower())
+    if p.suffix in {".md", ".rst"}:
+        return "documentation"
+    if p.suffix in {".svg", ".png", ".gif"}:
+        return "asset"
     if p.name.startswith(("bench_", "benchmark")) or "benchmarks" in p.parts:
         return "benchmark"
     if "tests" in p.parts or p.name.startswith("test_"):
         return "test"
-    if "receipt" in p.stem or "manifest" in p.stem:
+    if p.suffix == ".json" and ("receipt" in p.stem or "manifest" in p.stem):
         return "evidence"
-    if p.suffix in {".md", ".rst"}:
-        return "documentation"
     if p.name in {"package-lock.json", "requirements.txt", "cargo.lock"}:
         return "dependency"
     if p.suffix in {".yaml", ".yml", ".toml", ".ini"} or p.name.startswith(".git"):
         return "configuration"
-    if p.suffix in {".py", ".js", ".mjs", ".ps1", ".sh"}:
+    if p.suffix in {".py", ".js", ".mjs", ".ts", ".tsx", ".ps1", ".sh"}:
         return "tool"
-    if p.suffix in {".svg", ".png", ".gif"}:
-        return "asset"
     return "file"
 
 
