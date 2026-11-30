@@ -20,9 +20,10 @@ command and fix the table. Do not claim or call anything marked **Not yet**.
 | **Axiom** (check claims) | Records exact-text claims about DumbLabs. The laptop rechecks recent ones after about 30 minutes without a user message. | Claims about other repositories, automatic recording, or enforced file, network and tool limits |
 | **Chimera** (choose models) | Scores small synthetic trials. On the laptop, it triages claims that fail or cannot be checked. | Choosing models for normal work, or writing to issues and PRs |
 | **Evolution** (test fixes) | Records measured trials and returns **hold** or **recommend** | Finding or writing fixes, or promoting its own changes |
+| **Evolution / Sisyphus** | Opt-in bounded exact-token campaigns, historical ranking, checkpoints and measured transfer trials | General optimization, paid model routing and qualified runtime distribution |
 | **Kosmos** | Indexes committed paths and Cortex records, compares catalogs and applies explicit grouping preferences | Ecosystem-wide event subscriptions and qualified model escalation |
 | **Eidos** | Compiles catalog views and README, checks manifest drift and remembers explicit presentation choices | Measured comprehension and satisfaction |
-| **DumbMCP** | Embedded gateway can serve explicitly published Eidos view references | Installed Eidos provider in the default gateway |
+| **DumbMCP** | A host can publish individual campaigns, Eidos views, catalog pages, Cortex findings and pinned Synapse evidence to a real T3 reader via SDK | Native registration in ordinary T3 threads and remote mutation approval |
 | **Releases** | Packaging and channel code | Installed Stable or Labs builds, a `labs` branch, a running nightly, or tested upgrade and rollback |
 
 ## Modes
@@ -39,6 +40,8 @@ asked for a runtime version, say that none is installed.
 
 The user switches with "DARVIS, enter Labs mode", or the same phrase with
 another mode name. A mode never expands the task or grants permission.
+
+In Labs mode, an explicit optimization request with a supported exact-token lookup objective can use [Sisyphus](docs/evolution/sisyphus.md). The operator binds the scope and evaluation budget before starting. Consult the [transfer experiments](docs/evolution/sisyphus-research.md) before spending resources on training. Other objectives still use existing measured DARVIS workflows.
 
 ## Tools
 

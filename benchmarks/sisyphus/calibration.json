@@ -1,0 +1,1390 @@
+{
+  "protocol": "calibration sampling v1; fixed order; 3 rotated paired repeats",
+  "candidate_sha256_before": "db1e3ca398af1ae406c917fc6646b8fce6597387806a0b150fb71aefe9a5ce65",
+  "candidate_sha256_after": "db1e3ca398af1ae406c917fc6646b8fce6597387806a0b150fb71aefe9a5ce65",
+  "evaluator_sha256": "9539f900a95981d45d8b8998ff609ed8642f828b24f2cb9f391568e00477922f",
+  "corpus_commits": [
+    "f7c20eb0e3ea2953d57215ec31a974526aa261da",
+    "e1841670821264088a71b8ceb54c21e52e085e8a",
+    "56ac7ab140f70421b723860ed65b418526f46fde",
+    "ddecf89afb52e8929e8883a1cc50ada74a1b9d36"
+  ],
+  "corpus_trees": [
+    "db68b42d4b460d341accfae986291ad734ce9336",
+    "0e3128675bc0bb1eb24d5f14dca1069e3f94e965",
+    "16d0686169e04f0d89bf6e636a028a465cb6f063",
+    "3d184ebfce41e9cad2cdea99749635cf67d37dd0"
+  ],
+  "sample_checks": [
+    0,
+    1,
+    31,
+    32,
+    33,
+    100,
+    101
+  ],
+  "arms": [
+    "full",
+    "sample",
+    "scan",
+    "index",
+    "rg"
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "arm": "full",
+      "total_ns": 778345500,
+      "overhead_ns": 70782500,
+      "setup_ns": 243283900,
+      "rounds": [
+        {
+          "batch": 0,
+          "repo": 1,
+          "queries": 1,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 86230400,
+          "correct": true,
+          "cumulative_ns": 400296800
+        },
+        {
+          "batch": 1,
+          "repo": 1,
+          "queries": 26,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 89792200,
+          "correct": true,
+          "cumulative_ns": 490089000
+        },
+        {
+          "batch": 2,
+          "repo": 2,
+          "queries": 27,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 36057000,
+          "correct": true,
+          "cumulative_ns": 526146000
+        },
+        {
+          "batch": 3,
+          "repo": 3,
+          "queries": 28,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 63570500,
+          "correct": true,
+          "cumulative_ns": 589716500
+        },
+        {
+          "batch": 4,
+          "repo": 1,
+          "queries": 29,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 92661800,
+          "correct": true,
+          "cumulative_ns": 682378300
+        },
+        {
+          "batch": 5,
+          "repo": 2,
+          "queries": 30,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 36270200,
+          "correct": true,
+          "cumulative_ns": 718648500
+        },
+        {
+          "batch": 6,
+          "repo": 3,
+          "queries": 31,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 59697000,
+          "correct": true,
+          "cumulative_ns": 778345500
+        }
+      ]
+    },
+    {
+      "repeat": 0,
+      "arm": "sample",
+      "total_ns": 664042100,
+      "overhead_ns": 72875100,
+      "setup_ns": 113517300,
+      "rounds": [
+        {
+          "batch": 0,
+          "repo": 1,
+          "queries": 1,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 89048700,
+          "correct": true,
+          "cumulative_ns": 275441100
+        },
+        {
+          "batch": 1,
+          "repo": 1,
+          "queries": 26,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 89640700,
+          "correct": true,
+          "cumulative_ns": 365081800
+        },
+        {
+          "batch": 2,
+          "repo": 2,
+          "queries": 27,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 36563000,
+          "correct": true,
+          "cumulative_ns": 401644800
+        },
+        {
+          "batch": 3,
+          "repo": 3,
+          "queries": 28,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 64484600,
+          "correct": true,
+          "cumulative_ns": 466129400
+        },
+        {
+          "batch": 4,
+          "repo": 1,
+          "queries": 29,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 94443300,
+          "correct": true,
+          "cumulative_ns": 560572700
+        },
+        {
+          "batch": 5,
+          "repo": 2,
+          "queries": 30,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 38312700,
+          "correct": true,
+          "cumulative_ns": 598885400
+        },
+        {
+          "batch": 6,
+          "repo": 3,
+          "queries": 31,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 65156700,
+          "correct": true,
+          "cumulative_ns": 664042100
+        }
+      ]
+    },
+    {
+      "repeat": 0,
+      "arm": "scan",
+      "total_ns": 572657400,
+      "overhead_ns": 74221200,
+      "setup_ns": 1100,
+      "rounds": [
+        {
+          "batch": 0,
+          "repo": 1,
+          "queries": 1,
+          "rank": null,
+          "method": "scan",
+          "elapsed_ns": 86513100,
+          "correct": true,
+          "cumulative_ns": 160735400
+        },
+        {
+          "batch": 1,
+          "repo": 1,
+          "queries": 26,
+          "rank": null,
+          "method": "scan",
+          "elapsed_ns": 102242400,
+          "correct": true,
+          "cumulative_ns": 262977800
+        },
+        {
+          "batch": 2,
+          "repo": 2,
+          "queries": 27,
+          "rank": null,
+          "method": "scan",
+          "elapsed_ns": 38324900,
+          "correct": true,
+          "cumulative_ns": 301302700
+        },
+        {
+          "batch": 3,
+          "repo": 3,
+          "queries": 28,
+          "rank": null,
+          "method": "scan",
+          "elapsed_ns": 67528200,
+          "correct": true,
+          "cumulative_ns": 368830900
+        },
+        {
+          "batch": 4,
+          "repo": 1,
+          "queries": 29,
+          "rank": null,
+          "method": "scan",
+          "elapsed_ns": 103273100,
+          "correct": true,
+          "cumulative_ns": 472104000
+        },
+        {
+          "batch": 5,
+          "repo": 2,
+          "queries": 30,
+          "rank": null,
+          "method": "scan",
+          "elapsed_ns": 38421500,
+          "correct": true,
+          "cumulative_ns": 510525500
+        },
+        {
+          "batch": 6,
+          "repo": 3,
+          "queries": 31,
+          "rank": null,
+          "method": "scan",
+          "elapsed_ns": 62131900,
+          "correct": true,
+          "cumulative_ns": 572657400
+        }
+      ]
+    },
+    {
+      "repeat": 0,
+      "arm": "index",
+      "total_ns": 529510500,
+      "overhead_ns": 69899200,
+      "setup_ns": 400,
+      "rounds": [
+        {
+          "batch": 0,
+          "repo": 1,
+          "queries": 1,
+          "rank": null,
+          "method": "index",
+          "elapsed_ns": 83117200,
+          "correct": true,
+          "cumulative_ns": 153016800
+        },
+        {
+          "batch": 1,
+          "repo": 1,
+          "queries": 26,
+          "rank": null,
+          "method": "index",
+          "elapsed_ns": 89237900,
+          "correct": true,
+          "cumulative_ns": 242254700
+        },
+        {
+          "batch": 2,
+          "repo": 2,
+          "queries": 27,
+          "rank": null,
+          "method": "index",
+          "elapsed_ns": 37269000,
+          "correct": true,
+          "cumulative_ns": 279523700
+        },
+        {
+          "batch": 3,
+          "repo": 3,
+          "queries": 28,
+          "rank": null,
+          "method": "index",
+          "elapsed_ns": 63792800,
+          "correct": true,
+          "cumulative_ns": 343316500
+        },
+        {
+          "batch": 4,
+          "repo": 1,
+          "queries": 29,
+          "rank": null,
+          "method": "index",
+          "elapsed_ns": 91334800,
+          "correct": true,
+          "cumulative_ns": 434651300
+        },
+        {
+          "batch": 5,
+          "repo": 2,
+          "queries": 30,
+          "rank": null,
+          "method": "index",
+          "elapsed_ns": 35852400,
+          "correct": true,
+          "cumulative_ns": 470503700
+        },
+        {
+          "batch": 6,
+          "repo": 3,
+          "queries": 31,
+          "rank": null,
+          "method": "index",
+          "elapsed_ns": 59006800,
+          "correct": true,
+          "cumulative_ns": 529510500
+        }
+      ]
+    },
+    {
+      "repeat": 0,
+      "arm": "rg",
+      "total_ns": 1747355400,
+      "overhead_ns": 70920300,
+      "setup_ns": 400,
+      "rounds": [
+        {
+          "batch": 0,
+          "repo": 1,
+          "queries": 1,
+          "rank": null,
+          "method": "rg",
+          "elapsed_ns": 99184700,
+          "correct": true,
+          "cumulative_ns": 170105400
+        },
+        {
+          "batch": 1,
+          "repo": 1,
+          "queries": 26,
+          "rank": null,
+          "method": "rg",
+          "elapsed_ns": 267339200,
+          "correct": true,
+          "cumulative_ns": 437444600
+        },
+        {
+          "batch": 2,
+          "repo": 2,
+          "queries": 27,
+          "rank": null,
+          "method": "rg",
+          "elapsed_ns": 223981200,
+          "correct": true,
+          "cumulative_ns": 661425800
+        },
+        {
+          "batch": 3,
+          "repo": 3,
+          "queries": 28,
+          "rank": null,
+          "method": "rg",
+          "elapsed_ns": 278732600,
+          "correct": true,
+          "cumulative_ns": 940158400
+        },
+        {
+          "batch": 4,
+          "repo": 1,
+          "queries": 29,
+          "rank": null,
+          "method": "rg",
+          "elapsed_ns": 319230300,
+          "correct": true,
+          "cumulative_ns": 1259388700
+        },
+        {
+          "batch": 5,
+          "repo": 2,
+          "queries": 30,
+          "rank": null,
+          "method": "rg",
+          "elapsed_ns": 232472500,
+          "correct": true,
+          "cumulative_ns": 1491861200
+        },
+        {
+          "batch": 6,
+          "repo": 3,
+          "queries": 31,
+          "rank": null,
+          "method": "rg",
+          "elapsed_ns": 255494200,
+          "correct": true,
+          "cumulative_ns": 1747355400
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "arm": "sample",
+      "total_ns": 649707000,
+      "overhead_ns": 71517300,
+      "setup_ns": 107319300,
+      "rounds": [
+        {
+          "batch": 0,
+          "repo": 1,
+          "queries": 1,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 86279100,
+          "correct": true,
+          "cumulative_ns": 265115700
+        },
+        {
+          "batch": 1,
+          "repo": 1,
+          "queries": 26,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 89112600,
+          "correct": true,
+          "cumulative_ns": 354228300
+        },
+        {
+          "batch": 2,
+          "repo": 2,
+          "queries": 27,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 36487000,
+          "correct": true,
+          "cumulative_ns": 390715300
+        },
+        {
+          "batch": 3,
+          "repo": 3,
+          "queries": 28,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 71925200,
+          "correct": true,
+          "cumulative_ns": 462640500
+        },
+        {
+          "batch": 4,
+          "repo": 1,
+          "queries": 29,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 89832300,
+          "correct": true,
+          "cumulative_ns": 552472800
+        },
+        {
+          "batch": 5,
+          "repo": 2,
+          "queries": 30,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 36405900,
+          "correct": true,
+          "cumulative_ns": 588878700
+        },
+        {
+          "batch": 6,
+          "repo": 3,
+          "queries": 31,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 60828300,
+          "correct": true,
+          "cumulative_ns": 649707000
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "arm": "scan",
+      "total_ns": 558473000,
+      "overhead_ns": 71873500,
+      "setup_ns": 700,
+      "rounds": [
+        {
+          "batch": 0,
+          "repo": 1,
+          "queries": 1,
+          "rank": null,
+          "method": "scan",
+          "elapsed_ns": 83678000,
+          "correct": true,
+          "cumulative_ns": 155552200
+        },
+        {
+          "batch": 1,
+          "repo": 1,
+          "queries": 26,
+          "rank": null,
+          "method": "scan",
+          "elapsed_ns": 97230400,
+          "correct": true,
+          "cumulative_ns": 252782600
+        },
+        {
+          "batch": 2,
+          "repo": 2,
+          "queries": 27,
+          "rank": null,
+          "method": "scan",
+          "elapsed_ns": 38469500,
+          "correct": true,
+          "cumulative_ns": 291252100
+        },
+        {
+          "batch": 3,
+          "repo": 3,
+          "queries": 28,
+          "rank": null,
+          "method": "scan",
+          "elapsed_ns": 65564000,
+          "correct": true,
+          "cumulative_ns": 356816100
+        },
+        {
+          "batch": 4,
+          "repo": 1,
+          "queries": 29,
+          "rank": null,
+          "method": "scan",
+          "elapsed_ns": 100673900,
+          "correct": true,
+          "cumulative_ns": 457490000
+        },
+        {
+          "batch": 5,
+          "repo": 2,
+          "queries": 30,
+          "rank": null,
+          "method": "scan",
+          "elapsed_ns": 38654500,
+          "correct": true,
+          "cumulative_ns": 496144500
+        },
+        {
+          "batch": 6,
+          "repo": 3,
+          "queries": 31,
+          "rank": null,
+          "method": "scan",
+          "elapsed_ns": 62328500,
+          "correct": true,
+          "cumulative_ns": 558473000
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "arm": "index",
+      "total_ns": 536576100,
+      "overhead_ns": 70005200,
+      "setup_ns": 600,
+      "rounds": [
+        {
+          "batch": 0,
+          "repo": 1,
+          "queries": 1,
+          "rank": null,
+          "method": "index",
+          "elapsed_ns": 82770100,
+          "correct": true,
+          "cumulative_ns": 152775900
+        },
+        {
+          "batch": 1,
+          "repo": 1,
+          "queries": 26,
+          "rank": null,
+          "method": "index",
+          "elapsed_ns": 90397300,
+          "correct": true,
+          "cumulative_ns": 243173200
+        },
+        {
+          "batch": 2,
+          "repo": 2,
+          "queries": 27,
+          "rank": null,
+          "method": "index",
+          "elapsed_ns": 36026900,
+          "correct": true,
+          "cumulative_ns": 279200100
+        },
+        {
+          "batch": 3,
+          "repo": 3,
+          "queries": 28,
+          "rank": null,
+          "method": "index",
+          "elapsed_ns": 66209500,
+          "correct": true,
+          "cumulative_ns": 345409600
+        },
+        {
+          "batch": 4,
+          "repo": 1,
+          "queries": 29,
+          "rank": null,
+          "method": "index",
+          "elapsed_ns": 93215800,
+          "correct": true,
+          "cumulative_ns": 438625400
+        },
+        {
+          "batch": 5,
+          "repo": 2,
+          "queries": 30,
+          "rank": null,
+          "method": "index",
+          "elapsed_ns": 37113300,
+          "correct": true,
+          "cumulative_ns": 475738700
+        },
+        {
+          "batch": 6,
+          "repo": 3,
+          "queries": 31,
+          "rank": null,
+          "method": "index",
+          "elapsed_ns": 60837400,
+          "correct": true,
+          "cumulative_ns": 536576100
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "arm": "rg",
+      "total_ns": 1636063300,
+      "overhead_ns": 73037900,
+      "setup_ns": 400,
+      "rounds": [
+        {
+          "batch": 0,
+          "repo": 1,
+          "queries": 1,
+          "rank": null,
+          "method": "rg",
+          "elapsed_ns": 90918000,
+          "correct": true,
+          "cumulative_ns": 163956300
+        },
+        {
+          "batch": 1,
+          "repo": 1,
+          "queries": 26,
+          "rank": null,
+          "method": "rg",
+          "elapsed_ns": 259078700,
+          "correct": true,
+          "cumulative_ns": 423035000
+        },
+        {
+          "batch": 2,
+          "repo": 2,
+          "queries": 27,
+          "rank": null,
+          "method": "rg",
+          "elapsed_ns": 215802200,
+          "correct": true,
+          "cumulative_ns": 638837200
+        },
+        {
+          "batch": 3,
+          "repo": 3,
+          "queries": 28,
+          "rank": null,
+          "method": "rg",
+          "elapsed_ns": 255803400,
+          "correct": true,
+          "cumulative_ns": 894640600
+        },
+        {
+          "batch": 4,
+          "repo": 1,
+          "queries": 29,
+          "rank": null,
+          "method": "rg",
+          "elapsed_ns": 269782000,
+          "correct": true,
+          "cumulative_ns": 1164422600
+        },
+        {
+          "batch": 5,
+          "repo": 2,
+          "queries": 30,
+          "rank": null,
+          "method": "rg",
+          "elapsed_ns": 221935000,
+          "correct": true,
+          "cumulative_ns": 1386357600
+        },
+        {
+          "batch": 6,
+          "repo": 3,
+          "queries": 31,
+          "rank": null,
+          "method": "rg",
+          "elapsed_ns": 249705700,
+          "correct": true,
+          "cumulative_ns": 1636063300
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "arm": "full",
+      "total_ns": 795457400,
+      "overhead_ns": 72161600,
+      "setup_ns": 248041600,
+      "rounds": [
+        {
+          "batch": 0,
+          "repo": 1,
+          "queries": 1,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 88157800,
+          "correct": true,
+          "cumulative_ns": 408361000
+        },
+        {
+          "batch": 1,
+          "repo": 1,
+          "queries": 26,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 88049700,
+          "correct": true,
+          "cumulative_ns": 496410700
+        },
+        {
+          "batch": 2,
+          "repo": 2,
+          "queries": 27,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 36709000,
+          "correct": true,
+          "cumulative_ns": 533119700
+        },
+        {
+          "batch": 3,
+          "repo": 3,
+          "queries": 28,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 72235700,
+          "correct": true,
+          "cumulative_ns": 605355400
+        },
+        {
+          "batch": 4,
+          "repo": 1,
+          "queries": 29,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 93599600,
+          "correct": true,
+          "cumulative_ns": 698955000
+        },
+        {
+          "batch": 5,
+          "repo": 2,
+          "queries": 30,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 36315300,
+          "correct": true,
+          "cumulative_ns": 735270300
+        },
+        {
+          "batch": 6,
+          "repo": 3,
+          "queries": 31,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 60187100,
+          "correct": true,
+          "cumulative_ns": 795457400
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "arm": "scan",
+      "total_ns": 568602100,
+      "overhead_ns": 70480800,
+      "setup_ns": 600,
+      "rounds": [
+        {
+          "batch": 0,
+          "repo": 1,
+          "queries": 1,
+          "rank": null,
+          "method": "scan",
+          "elapsed_ns": 83798700,
+          "correct": true,
+          "cumulative_ns": 154280100
+        },
+        {
+          "batch": 1,
+          "repo": 1,
+          "queries": 26,
+          "rank": null,
+          "method": "scan",
+          "elapsed_ns": 100350900,
+          "correct": true,
+          "cumulative_ns": 254631000
+        },
+        {
+          "batch": 2,
+          "repo": 2,
+          "queries": 27,
+          "rank": null,
+          "method": "scan",
+          "elapsed_ns": 39138100,
+          "correct": true,
+          "cumulative_ns": 293769100
+        },
+        {
+          "batch": 3,
+          "repo": 3,
+          "queries": 28,
+          "rank": null,
+          "method": "scan",
+          "elapsed_ns": 70560900,
+          "correct": true,
+          "cumulative_ns": 364330000
+        },
+        {
+          "batch": 4,
+          "repo": 1,
+          "queries": 29,
+          "rank": null,
+          "method": "scan",
+          "elapsed_ns": 101461900,
+          "correct": true,
+          "cumulative_ns": 465791900
+        },
+        {
+          "batch": 5,
+          "repo": 2,
+          "queries": 30,
+          "rank": null,
+          "method": "scan",
+          "elapsed_ns": 39964000,
+          "correct": true,
+          "cumulative_ns": 505755900
+        },
+        {
+          "batch": 6,
+          "repo": 3,
+          "queries": 31,
+          "rank": null,
+          "method": "scan",
+          "elapsed_ns": 62846200,
+          "correct": true,
+          "cumulative_ns": 568602100
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "arm": "index",
+      "total_ns": 537328700,
+      "overhead_ns": 73633900,
+      "setup_ns": 500,
+      "rounds": [
+        {
+          "batch": 0,
+          "repo": 1,
+          "queries": 1,
+          "rank": null,
+          "method": "index",
+          "elapsed_ns": 83827500,
+          "correct": true,
+          "cumulative_ns": 157461900
+        },
+        {
+          "batch": 1,
+          "repo": 1,
+          "queries": 26,
+          "rank": null,
+          "method": "index",
+          "elapsed_ns": 89856900,
+          "correct": true,
+          "cumulative_ns": 247318800
+        },
+        {
+          "batch": 2,
+          "repo": 2,
+          "queries": 27,
+          "rank": null,
+          "method": "index",
+          "elapsed_ns": 36976000,
+          "correct": true,
+          "cumulative_ns": 284294800
+        },
+        {
+          "batch": 3,
+          "repo": 3,
+          "queries": 28,
+          "rank": null,
+          "method": "index",
+          "elapsed_ns": 63483500,
+          "correct": true,
+          "cumulative_ns": 347778300
+        },
+        {
+          "batch": 4,
+          "repo": 1,
+          "queries": 29,
+          "rank": null,
+          "method": "index",
+          "elapsed_ns": 92333200,
+          "correct": true,
+          "cumulative_ns": 440111500
+        },
+        {
+          "batch": 5,
+          "repo": 2,
+          "queries": 30,
+          "rank": null,
+          "method": "index",
+          "elapsed_ns": 36693300,
+          "correct": true,
+          "cumulative_ns": 476804800
+        },
+        {
+          "batch": 6,
+          "repo": 3,
+          "queries": 31,
+          "rank": null,
+          "method": "index",
+          "elapsed_ns": 60523900,
+          "correct": true,
+          "cumulative_ns": 537328700
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "arm": "rg",
+      "total_ns": 1648287600,
+      "overhead_ns": 69709100,
+      "setup_ns": 400,
+      "rounds": [
+        {
+          "batch": 0,
+          "repo": 1,
+          "queries": 1,
+          "rank": null,
+          "method": "rg",
+          "elapsed_ns": 90197300,
+          "correct": true,
+          "cumulative_ns": 159906800
+        },
+        {
+          "batch": 1,
+          "repo": 1,
+          "queries": 26,
+          "rank": null,
+          "method": "rg",
+          "elapsed_ns": 267912100,
+          "correct": true,
+          "cumulative_ns": 427818900
+        },
+        {
+          "batch": 2,
+          "repo": 2,
+          "queries": 27,
+          "rank": null,
+          "method": "rg",
+          "elapsed_ns": 215053000,
+          "correct": true,
+          "cumulative_ns": 642871900
+        },
+        {
+          "batch": 3,
+          "repo": 3,
+          "queries": 28,
+          "rank": null,
+          "method": "rg",
+          "elapsed_ns": 247165100,
+          "correct": true,
+          "cumulative_ns": 890037000
+        },
+        {
+          "batch": 4,
+          "repo": 1,
+          "queries": 29,
+          "rank": null,
+          "method": "rg",
+          "elapsed_ns": 276305500,
+          "correct": true,
+          "cumulative_ns": 1166342500
+        },
+        {
+          "batch": 5,
+          "repo": 2,
+          "queries": 30,
+          "rank": null,
+          "method": "rg",
+          "elapsed_ns": 226394400,
+          "correct": true,
+          "cumulative_ns": 1392736900
+        },
+        {
+          "batch": 6,
+          "repo": 3,
+          "queries": 31,
+          "rank": null,
+          "method": "rg",
+          "elapsed_ns": 255550700,
+          "correct": true,
+          "cumulative_ns": 1648287600
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "arm": "full",
+      "total_ns": 860223100,
+      "overhead_ns": 75899400,
+      "setup_ns": 240008800,
+      "rounds": [
+        {
+          "batch": 0,
+          "repo": 1,
+          "queries": 1,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 94151200,
+          "correct": true,
+          "cumulative_ns": 410059400
+        },
+        {
+          "batch": 1,
+          "repo": 1,
+          "queries": 26,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 96393500,
+          "correct": true,
+          "cumulative_ns": 506452900
+        },
+        {
+          "batch": 2,
+          "repo": 2,
+          "queries": 27,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 37221900,
+          "correct": true,
+          "cumulative_ns": 543674800
+        },
+        {
+          "batch": 3,
+          "repo": 3,
+          "queries": 28,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 129045100,
+          "correct": true,
+          "cumulative_ns": 672719900
+        },
+        {
+          "batch": 4,
+          "repo": 1,
+          "queries": 29,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 91156700,
+          "correct": true,
+          "cumulative_ns": 763876600
+        },
+        {
+          "batch": 5,
+          "repo": 2,
+          "queries": 30,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 36496600,
+          "correct": true,
+          "cumulative_ns": 800373200
+        },
+        {
+          "batch": 6,
+          "repo": 3,
+          "queries": 31,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 59849900,
+          "correct": true,
+          "cumulative_ns": 860223100
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "arm": "sample",
+      "total_ns": 646165700,
+      "overhead_ns": 70762900,
+      "setup_ns": 110161400,
+      "rounds": [
+        {
+          "batch": 0,
+          "repo": 1,
+          "queries": 1,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 87317200,
+          "correct": true,
+          "cumulative_ns": 268241500
+        },
+        {
+          "batch": 1,
+          "repo": 1,
+          "queries": 26,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 90339600,
+          "correct": true,
+          "cumulative_ns": 358581100
+        },
+        {
+          "batch": 2,
+          "repo": 2,
+          "queries": 27,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 35175500,
+          "correct": true,
+          "cumulative_ns": 393756600
+        },
+        {
+          "batch": 3,
+          "repo": 3,
+          "queries": 28,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 64954500,
+          "correct": true,
+          "cumulative_ns": 458711100
+        },
+        {
+          "batch": 4,
+          "repo": 1,
+          "queries": 29,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 88876300,
+          "correct": true,
+          "cumulative_ns": 547587400
+        },
+        {
+          "batch": 5,
+          "repo": 2,
+          "queries": 30,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 37200800,
+          "correct": true,
+          "cumulative_ns": 584788200
+        },
+        {
+          "batch": 6,
+          "repo": 3,
+          "queries": 31,
+          "rank": [
+            "index",
+            "cache",
+            "scan"
+          ],
+          "method": "index",
+          "elapsed_ns": 61377500,
+          "correct": true,
+          "cumulative_ns": 646165700
+        }
+      ]
+    }
+  ],
+  "limits": "Seven batches across three held-out projects, one single-query batch. One training project. Process startup, Git reads, oracle, sampling and selector storage charged. RG is a native compiled scan per query; index is Python; no native compiled index comparator. Warm caches uncontrolled, no memory or monetary cost measured. Source is ASCII-token line membership, not broader tasks."
+}

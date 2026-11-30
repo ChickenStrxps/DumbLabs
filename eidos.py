@@ -73,6 +73,27 @@ def render(catalog, view):
     return "".join(parts) + "</main></html>"
 
 
+def campaign_view(catalog, view, summary):
+    """Render timings and status above the same expandable evidence catalog."""
+    rows = summary["trials"]
+    maximum = max([r["ns"] for r in rows] + [1])
+    details = [f"<h1>Optimization campaign</h1><p>{escape(summary['state'])} · "
+               f"{summary['remaining']} candidates remaining</p>"]
+    if rows:
+        details.append("<table><caption>Exact-token lookup trials in execution order</caption>"
+                       "<tr><th>Strategy</th><th>Measured time</th><th>Evidence</th><th>Correctness</th></tr>")
+        for row in rows:
+            ns = row["ns"]
+            timing = f'<meter min="0" max="{maximum}" value="{ns}"></meter> {ns / 1e6:.3f} ms'
+            evidence = "Reused measurement" if row["reused"] else "New measurement"
+            verdict = "Passed" if row["correct"] else "Failed"
+            details.append(f"<tr><th>{escape(row['strategy'])}</th><td>{timing}</td>"
+                           f"<td>{evidence}</td><td>{verdict}</td></tr>")
+        details.append("</table>")
+    return render(catalog, view).replace("<h1>Resource catalog</h1>",
+                                         "".join(details) + "<h2>Campaign evidence</h2>", 1)
+
+
 def readme():
     data = json.loads((ROOT/"docs/capabilities.json").read_text(encoding="utf-8-sig"))
     lines = ["# DumbLabs", "", data["summary"], "", "| System | Status | Capability |", "| --- | --- | --- |"]

@@ -1,0 +1,221 @@
+{
+  "tree": "0317de4ce077a1308ab3a7e23cfa4e8fefd9c1ee",
+  "mode": "metaevolve",
+  "target": "Fixed scan portfolio baseline",
+  "change": "Apply frozen ecosystem selector with per-task training",
+  "metric": "End-to-end elapsed seconds including training and correctness checks",
+  "evaluator": "Independent git inventory evaluator F6FDD359104F62C42910742E64CAA3ACD9D7BEDB4FD437A85644CA78C8865527",
+  "parents": [],
+  "trials": [
+    {
+      "case": "dissimilar-first-use-0",
+      "kind": "holdout",
+      "baseline": 0.03534159999981057,
+      "candidate": 0.15737429998989683,
+      "correct": true
+    },
+    {
+      "case": "domain-a-first-use-0",
+      "kind": "holdout",
+      "baseline": 0.036552499994286336,
+      "candidate": 0.1704189000010956,
+      "correct": true
+    },
+    {
+      "case": "domain-b-first-use-0",
+      "kind": "holdout",
+      "baseline": 0.0318797999934759,
+      "candidate": 0.15567100000043865,
+      "correct": true
+    },
+    {
+      "case": "distant-first-use-0",
+      "kind": "holdout",
+      "baseline": 0.034403100013150834,
+      "candidate": 0.15051940000557806,
+      "correct": true
+    },
+    {
+      "case": "single-use-first-use-0",
+      "kind": "incident",
+      "baseline": 0.0206499000050826,
+      "candidate": 0.1456910999986576,
+      "correct": true
+    },
+    {
+      "case": "single-use-repeat-0",
+      "kind": "incident",
+      "baseline": 0.02041060000192374,
+      "candidate": 0.14602579998609144,
+      "correct": true
+    },
+    {
+      "case": "distant-repeat-0",
+      "kind": "holdout",
+      "baseline": 0.03900789999170229,
+      "candidate": 0.15336160000879318,
+      "correct": true
+    },
+    {
+      "case": "domain-a-repeat-0",
+      "kind": "holdout",
+      "baseline": 0.03711289999773726,
+      "candidate": 0.15526890000910498,
+      "correct": true
+    },
+    {
+      "case": "dissimilar-repeat-0",
+      "kind": "holdout",
+      "baseline": 0.036085799991269596,
+      "candidate": 0.15826430000015534,
+      "correct": true
+    },
+    {
+      "case": "domain-b-repeat-0",
+      "kind": "holdout",
+      "baseline": 0.03181100000801962,
+      "candidate": 0.1575031999964267,
+      "correct": true
+    },
+    {
+      "case": "distant-first-use-1",
+      "kind": "holdout",
+      "baseline": 0.03751660000125412,
+      "candidate": 0.1569376999977976,
+      "correct": true
+    },
+    {
+      "case": "dissimilar-first-use-1",
+      "kind": "holdout",
+      "baseline": 0.034304400003748015,
+      "candidate": 0.15988809999544173,
+      "correct": true
+    },
+    {
+      "case": "domain-b-first-use-1",
+      "kind": "holdout",
+      "baseline": 0.032001100000343286,
+      "candidate": 0.14955649999319576,
+      "correct": true
+    },
+    {
+      "case": "single-use-first-use-1",
+      "kind": "incident",
+      "baseline": 0.019763599993893877,
+      "candidate": 0.13829659999464639,
+      "correct": true
+    },
+    {
+      "case": "domain-a-first-use-1",
+      "kind": "holdout",
+      "baseline": 0.037432700002682395,
+      "candidate": 0.15194910000718664,
+      "correct": true
+    },
+    {
+      "case": "domain-a-repeat-1",
+      "kind": "holdout",
+      "baseline": 0.03632260000449605,
+      "candidate": 0.1519620000035502,
+      "correct": true
+    },
+    {
+      "case": "distant-repeat-1",
+      "kind": "holdout",
+      "baseline": 0.03519819999928586,
+      "candidate": 0.15544190000218805,
+      "correct": true
+    },
+    {
+      "case": "single-use-repeat-1",
+      "kind": "incident",
+      "baseline": 0.020161099993856624,
+      "candidate": 0.14033939999353606,
+      "correct": true
+    },
+    {
+      "case": "domain-b-repeat-1",
+      "kind": "holdout",
+      "baseline": 0.031541799995466135,
+      "candidate": 0.15015780000248924,
+      "correct": true
+    },
+    {
+      "case": "dissimilar-repeat-1",
+      "kind": "holdout",
+      "baseline": 0.03375339999911375,
+      "candidate": 0.15673109999625012,
+      "correct": true
+    },
+    {
+      "case": "single-use-first-use-2",
+      "kind": "incident",
+      "baseline": 0.02053939999314025,
+      "candidate": 0.14140799999586307,
+      "correct": true
+    },
+    {
+      "case": "dissimilar-first-use-2",
+      "kind": "holdout",
+      "baseline": 0.03402490000007674,
+      "candidate": 0.1518357000022661,
+      "correct": true
+    },
+    {
+      "case": "distant-first-use-2",
+      "kind": "holdout",
+      "baseline": 0.03474350000033155,
+      "candidate": 0.16098159999819472,
+      "correct": true
+    },
+    {
+      "case": "domain-a-first-use-2",
+      "kind": "holdout",
+      "baseline": 0.03739889999269508,
+      "candidate": 0.1539597000082722,
+      "correct": true
+    },
+    {
+      "case": "domain-b-first-use-2",
+      "kind": "holdout",
+      "baseline": 0.03315899999870453,
+      "candidate": 0.15109169999777805,
+      "correct": true
+    },
+    {
+      "case": "domain-b-repeat-2",
+      "kind": "holdout",
+      "baseline": 0.03322430000116583,
+      "candidate": 0.15150160000484902,
+      "correct": true
+    },
+    {
+      "case": "distant-repeat-2",
+      "kind": "holdout",
+      "baseline": 0.03613969999423716,
+      "candidate": 0.1525510000064969,
+      "correct": true
+    },
+    {
+      "case": "dissimilar-repeat-2",
+      "kind": "holdout",
+      "baseline": 0.035576900001615286,
+      "candidate": 0.1565924000024097,
+      "correct": true
+    },
+    {
+      "case": "domain-a-repeat-2",
+      "kind": "holdout",
+      "baseline": 0.035712800003238954,
+      "candidate": 0.15716940000129398,
+      "correct": true
+    },
+    {
+      "case": "single-use-repeat-2",
+      "kind": "incident",
+      "baseline": 0.01988330000312999,
+      "candidate": 0.13985069999762345,
+      "correct": true
+    }
+  ]
+}
