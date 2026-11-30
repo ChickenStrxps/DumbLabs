@@ -155,3 +155,5 @@ save it as a Cortex finding instead and say so.
 
 Update the table in the same change that makes a part work or breaks it. Move
 something out of **Not yet** only after running it the way an agent would.
+
+**Kosmos research prototype.** See [catalog usage](docs/kosmos.md).

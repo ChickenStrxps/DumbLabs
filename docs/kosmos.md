@@ -1,0 +1,16 @@
+# Kosmos
+
+Run `python kosmos.py .` after a commit to classify the immutable Git tree. Use
+`--records resources.json` for additional resources such as threads and tasks.
+Each record needs a unique string id and kind. Optional depends lists resource
+IDs. Equal supplied digests group potential duplicates. Review these suggestions
+before acting. Kosmos preserves every original and never moves a file.
+
+With `--db DB` Kosmos also indexes Cortex findings and saves the catalog through
+Synapse content-addressed storage. Repeated events for the same input reuse the
+handle. An earlier handle retrieves the previous organization. Unknown files
+retain a generic classification. No model route has qualified for ambiguity.
+
+The benchmark and evidence classifiers use path conventions. They do not certify
+the truth of a claim. Cross-repository dependency extraction and automatic event
+subscriptions remain future objectives.
