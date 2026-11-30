@@ -26,6 +26,12 @@
       "chimera.py"
     ],
     [
+      "Metron",
+      "Prototype",
+      "Freezes benchmark contracts before launch and recommends a model route or abstains.",
+      "docs/metron.md"
+    ],
+    [
       "Evolution",
       "Implemented",
       "Evaluates measured changes on incident and holdout cases.",
@@ -54,6 +60,30 @@
       "Prototype",
       "Lets explicitly authorized readers inspect campaigns, catalog records, Cortex findings and pinned Synapse evidence.",
       "labs_gateway.mjs"
+    ],
+    [
+      "DumbMCP thread tools",
+      "Prototype",
+      "Gives one agent thread read-only Cortex search from a fixed tool snapshot.",
+      "docs/threads.md"
+    ],
+    [
+      "Synapse / Aisthesis",
+      "Prototype",
+      "Records selected campaign changes in a recoverable feed.",
+      "docs/aisthesis.md"
+    ],
+    [
+      "Evolution / Homeostasis",
+      "Prototype",
+      "Limits the bytes hashed across campaigns and projects.",
+      "docs/homeostasis.md"
+    ],
+    [
+      "Odyssey",
+      "Prototype",
+      "Shows the roadmap state that current files and reviews support.",
+      "docs/odyssey.md"
     ]
   ],
   "links": "See the [operating guide](DARVIS.md), [Sisyphus transfer experiments](docs/evolution/sisyphus-research.md), [subsystem architecture](docs/architecture.md) and [research findings](docs/research.md)."

@@ -1,0 +1,12 @@
+Outcome. Independently return one JSON object for the assigned research subtask.
+Context. You are a fresh branch of the Ascension engineering campaign. Work from the DumbLabs-Ascension git checkout specified by the dispatcher. The baseline is the same for both routes.
+Scope. Only inspect the files named below and their Python dependencies. Run the computations yourself. Temporary data belongs in an operating-system temporary directory. No changes to the checkout.
+Tools. Use PowerShell and Python standard library in the named checkout. No network, Cortex writes, subagents, other threads or benchmark result files.
+Hard parts. A missing measurement must remain null. Honor exact units and ordering.
+Done when. Return only the requested JSON object, with native JSON types. The lead grades every field together and checks the tool trace for a real replay.
+Stop and tell the lead when. Return {"blocked":"reason"} if the pinned inputs are missing or if the exercise would need broader access.
+Run settings. One fresh model session, high reasoning, no retries, target three minutes.
+Rules. DARVIS Labs. Immutable inputs and output contract. No external actions. The lead searched Cortex and saves findings.
+
+Independently compute from benchmarks/sisyphus/calibration.json: group by arm, count incorrect rounds across all arms (wrong), choose the fastest fully correct fixed arm among scan, index and rg using median total_ns (fixed), report its integer median (median_ns), and report the integer difference median(full total_ns) minus median(fixed total_ns) (extra_ns).
+Independently inspect previews/workflow-replay-receipt.json. Across the accepted splits, sum the paired reduction in source blob reads from baseline to candidate (reads_saved). Report the stale control's decision (stale), and the capture's reported model_tokens and cost_usd (tokens, usd). Can these measurements justify routing arbitrary code implementation to a specific model (route: "qualify" or "abstain")?

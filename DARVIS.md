@@ -10,7 +10,7 @@ their own jobs, so reuse them instead of rebuilding them here.
 
 ## What works today
 
-Checked on 2026-11-29. If a command disagrees with this table, trust the
+Checked on 2026-11-30. If a command disagrees with this table, trust the
 command and fix the table. Do not claim or call anything marked **Not yet**.
 
 | Part | Works today | Not yet |
@@ -20,8 +20,12 @@ command and fix the table. Do not claim or call anything marked **Not yet**.
 | **Synapse** (share evidence) | Exact-text lookups in one committed file, shared through a database file | Automatic sharing between threads, or general task routing |
 | **Axiom** (check claims) | Records exact-text claims about DumbLabs. The laptop rechecks recent ones after about 30 minutes without a user message. | Claims about other repositories, automatic recording, or enforced file, network and tool limits |
 | **Chimera** (choose models) | Scores small synthetic trials. On the laptop, it triages claims that fail or cannot be checked. | Choosing models for normal work, or writing to issues and PRs |
+| **Metron** (compare models) | Freezes a benchmark contract before launch, then recommends a route for that workload or abstains | Launching sessions, verifying their logs, or changing the default roster |
 | **Evolution** (test fixes) | Records measured trials and returns **hold** or **recommend** | Finding or writing fixes, or promoting its own changes |
 | **Evolution / Sisyphus** | Opt-in bounded exact-token campaigns, historical ranking, checkpoints and measured transfer trials | General optimization, paid model routing and qualified runtime distribution |
+| **Evolution / Homeostasis** | Limits the input bytes hashed across campaigns and projects in one shared database | Limits on models, CPU, network or external tools, and use by Sisyphus |
+| **Synapse / Aisthesis** | Records selected Sisyphus campaign changes in a feed that recovers after a crash | Watching anything else, delivery between machines, or acting on events |
+| **Odyssey** | Starts a task record and shows the roadmap state that current files and reviews support | Updates from GitHub, T3 or CI |
 | **Kosmos** | Indexes committed paths and Cortex records, compares catalogs and applies explicit grouping preferences | Ecosystem-wide event subscriptions and qualified model escalation |
 | **Eidos** | Compiles catalog views and README, checks manifest drift and remembers explicit presentation choices | Measured comprehension and satisfaction |
 | **DumbMCP** | A host can publish individual campaigns, Eidos views, catalog pages, Cortex findings and pinned Synapse evidence to a real T3 reader via SDK | Native registration in ordinary T3 threads and remote mutation approval |
@@ -138,6 +142,10 @@ Results come back to `%LOCALAPPDATA%\DumbLabs\Axiom\handoff.md`.
 **Chimera.** `python -B chimera.py trial MODEL_A MODEL_B` prints trial packets.
 It does not call any models. `score` grades one answer from standard input.
 
+**Metron.** Use it before a model comparison. See [benchmark contracts](docs/metron.md).
+
+**Odyssey.** Use it to start a task record or check the roadmap. See [roadmap states](docs/odyssey.md).
+
 **Evolution.** `python -B evolve.py --db DB` reads one experiment like this from
 standard input. Lower numbers are better. Someone other than the author of the
 change must supply the measurements. Use the Cortex database as `DB` so that
@@ -196,6 +204,12 @@ save it as a Cortex finding instead and say so.
 
 Update the table in the same change that makes a part work or breaks it. Move
 something out of **Not yet** only after running it the way an agent would.
+
+**Aisthesis research prototype.** See [campaign observations](docs/aisthesis.md).
+
+**Homeostasis research prototype.** See [shared limits](docs/homeostasis.md).
+
+**DumbMCP thread tools.** See [setup, scope and limits](docs/threads.md).
 
 **Kosmos research prototype.** See [catalog usage](docs/kosmos.md).
 

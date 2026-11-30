@@ -1,0 +1,12 @@
+Outcome. Independently return one JSON object for the assigned research subtask.
+Context. You are a fresh branch of the Ascension engineering campaign. Work from the DumbLabs-Ascension git checkout specified by the dispatcher. The baseline is the same for both routes.
+Scope. Only inspect the files named below and their Python dependencies. Run the computations yourself. Temporary data belongs in an operating-system temporary directory. No changes to the checkout.
+Tools. Use PowerShell and Python standard library in the named checkout. No network, Cortex writes, subagents, other threads or benchmark result files.
+Hard parts. A missing measurement must remain null. Honor exact units and ordering.
+Done when. Return only the requested JSON object, with native JSON types. The lead grades every field together and checks the tool trace for a real replay.
+Stop and tell the lead when. Return {"blocked":"reason"} if the pinned inputs are missing or if the exercise would need broader access.
+Run settings. One fresh model session, high reasoning, no retries, target three minutes.
+Rules. DARVIS Labs. Immutable inputs and output contract. No external actions. The lead searched Cortex and saves findings.
+
+Using homeostasis.py and a fresh ledger, configure ecosystem/project/campaign ceilings of 17/15/13 bytes. Create a new file containing exactly the seven ASCII bytes katana followed by LF. Reserve 10, run, then change the file to three different bytes and run the same ID. Return the first measured bytes (bytes), first SHA-256 (digest), whether the second digest equaled the first (reused), all three available balances in ecosystem-to-campaign order (available), and the reported currency_cost (usd).
+Using campaign.py and aisthesis.py, prepare against the committed campaign.py (any valid query). Grant a single consumer both start.running and checkpoint.paused. Apply start, consume, then apply checkpoint, revoke before consumption and consume again. Return the count delivered at each consume (delivered), queued items removed by revocation (discarded), and number of earlier observations still present in the feed (retained).

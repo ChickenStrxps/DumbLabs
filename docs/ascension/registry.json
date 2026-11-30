@@ -1,0 +1,873 @@
+{
+  "contract": "odyssey.registry/v1",
+  "baseline": "a1398dbbfef4a3216065069e7b5cc88f34cecea7",
+  "relationships": {
+    "Kosmos": [
+      "Cortex",
+      "Synapse"
+    ],
+    "Aisthesis": [
+      "Synapse"
+    ],
+    "Alchemy": [
+      "Psychotic"
+    ],
+    "Sisyphus": [
+      "Evolution"
+    ],
+    "Aesthesis": [
+      "Eidos"
+    ],
+    "Capillary": [
+      "Evolution"
+    ]
+  },
+  "regions": [
+    {
+      "id": "Telos",
+      "branch": "Executive",
+      "objective": "Tie each child operation and result to an authorized objective.",
+      "requires": [],
+      "acceptance": "Reject a broader child scope and a stale parent. Ask for a judgment on an ambiguous contribution.",
+      "existing": null,
+      "baseline_paths": [
+        "docs/architecture.md"
+      ],
+      "scope": [
+        "Explicit objective graphs.",
+        "Requirement and constraint tracking.",
+        "Task-to-objective relationships.",
+        "Scope-drift detection.",
+        "Contradictory requirement detection.",
+        "Unresolved requirement tracking.",
+        "Intent-preserving delegation.",
+        "Verification that completed work contributes to the requested outcome."
+      ],
+      "state": "Proposed"
+    },
+    {
+      "id": "Odyssey",
+      "branch": "Executive",
+      "objective": "Reconcile the unfinished roadmap against a named Git snapshot.",
+      "requires": [],
+      "acceptance": "Detect an altered input and a removed input. Preserve unrelated objectives and expose blocked prerequisites.",
+      "existing": null,
+      "baseline_paths": [],
+      "scope": [
+        "Authorized objectives.",
+        "Existing cognitive regions.",
+        "Proposed cognitive regions.",
+        "Unfinished capabilities.",
+        "Partial implementations.",
+        "Research hypotheses.",
+        "Active experiments.",
+        "Technical dependencies.",
+        "Integration requirements.",
+        "Blockers.",
+        "Resource ceilings.",
+        "Independent acceptance criteria.",
+        "Expected implementation costs.",
+        "Expected downstream benefits.",
+        "Verified completion evidence.",
+        "Release readiness.",
+        "Proposed.",
+        "Blocked.",
+        "Experimental.",
+        "Implemented.",
+        "Independently verified.",
+        "Integrated.",
+        "Released.",
+        "Regressed.",
+        "Superseded."
+      ],
+      "state": "Experimental",
+      "paths": [
+        "odyssey.py"
+      ]
+    },
+    {
+      "id": "Kairos",
+      "branch": "Executive",
+      "objective": "Time useful interruptions and suppress duplicates.",
+      "requires": [
+        "Aisthesis",
+        "Telos"
+      ],
+      "acceptance": "Replay urgent, irrelevant and repeated events. Measure delivered useful notices and unnecessary interruptions.",
+      "existing": null,
+      "baseline_paths": [],
+      "scope": [
+        "Relevance-based event prioritization.",
+        "Task urgency estimation.",
+        "Context-aware suggestions.",
+        "Deferred nonurgent recommendations.",
+        "Maintenance opportunity detection.",
+        "Attention budgets.",
+        "Repeated-notification suppression.",
+        "Appropriate timing for research and optimization."
+      ],
+      "state": "Proposed"
+    },
+    {
+      "id": "Cortex",
+      "branch": "Cognitive",
+      "objective": "Retrieve evidence-backed findings and preserve correction history.",
+      "requires": [],
+      "acceptance": "A changed source invalidates its dependent claim across threads while an unrelated claim remains usable.",
+      "existing": "Local findings and correction history",
+      "baseline_paths": [
+        "cortex.py",
+        "cortex_compile.py"
+      ],
+      "scope": [
+        "Semantic repository indexing.",
+        "Minimal context retrieval.",
+        "Context virtualization.",
+        "Evidence dependency tracking.",
+        "Automatic stale knowledge invalidation.",
+        "Correction and supersession history.",
+        "Cross-thread knowledge sharing.",
+        "Authorized cross-machine synchronization.",
+        "Cross-project intelligence transfer.",
+        "Automatic consolidation of useful discoveries.",
+        "Search failure tracking.",
+        "Reusable skill compilation."
+      ],
+      "state": "Implemented",
+      "paths": [
+        "cortex.py",
+        "cortex_compile.py"
+      ]
+    },
+    {
+      "id": "Kosmos",
+      "branch": "Cognitive",
+      "objective": "Organize related resources using evidence and reversible preferences.",
+      "requires": [
+        "Cortex"
+      ],
+      "acceptance": "Refresh an edited resource and its relationships on a real event, retaining its preference and unrelated classifications.",
+      "existing": "Committed resource catalog",
+      "baseline_paths": [
+        "kosmos.py"
+      ],
+      "scope": [
+        "Repositories and files.",
+        "Documentation.",
+        "Agent threads.",
+        "Tasks and objectives.",
+        "Tools and skills.",
+        "Configurations.",
+        "Findings and research.",
+        "Dependencies.",
+        "Benchmarks.",
+        "Memories.",
+        "Experimental artifacts.",
+        "Architectural relationships."
+      ],
+      "state": "Experimental",
+      "paths": [
+        "kosmos.py"
+      ]
+    },
+    {
+      "id": "Noesis",
+      "branch": "Cognitive",
+      "objective": "Predict observable effects of a change on downstream code.",
+      "requires": [
+        "Cortex"
+      ],
+      "acceptance": "Record a prediction before a held-out API change and compare predicted failures with actual consumers.",
+      "existing": null,
+      "baseline_paths": [],
+      "scope": [
+        "Causal relationships.",
+        "Dependency graphs.",
+        "Architectural invariants.",
+        "System behavior predictions.",
+        "Counterfactual simulations.",
+        "Change-impact analysis.",
+        "Failure propagation.",
+        "Performance attribution.",
+        "Behavioral equivalence."
+      ],
+      "state": "Proposed"
+    },
+    {
+      "id": "Synapse",
+      "branch": "Coordination",
+      "objective": "Share immutable evidence and route work across threads.",
+      "requires": [],
+      "acceptance": "Two real T3 workers share one result, recover interrupted ownership and cancel stale work.",
+      "existing": "Shared exact-text lookup",
+      "baseline_paths": [
+        "synapse.py"
+      ],
+      "scope": [
+        "Task identity.",
+        "Objective.",
+        "Repository snapshot.",
+        "Artifact references.",
+        "Dependencies.",
+        "Execution scope.",
+        "Expected outputs.",
+        "Acceptance criteria.",
+        "Resource budgets.",
+        "Delivery state.",
+        "Real T3 thread coordination.",
+        "Shared evidence distribution.",
+        "Content-addressed artifacts.",
+        "Dependency-aware scheduling.",
+        "Duplicate suppression.",
+        "Idempotent operations.",
+        "Delivery acknowledgments.",
+        "Backpressure.",
+        "Work ownership.",
+        "Checkpointed execution.",
+        "Model handoffs.",
+        "Cancellation.",
+        "Incremental synchronization.",
+        "Authorized cross-machine communication.",
+        "Intelligent concurrency control."
+      ],
+      "state": "Implemented",
+      "paths": [
+        "synapse.py"
+      ]
+    },
+    {
+      "id": "Aisthesis",
+      "branch": "Coordination",
+      "objective": "Deliver authorized source changes to consumers.",
+      "requires": [
+        "Synapse"
+      ],
+      "acceptance": "Recover two authorized campaign revisions once at the effect boundary after retry and restart. Exclude ungranted and revoked revisions.",
+      "existing": null,
+      "baseline_paths": [
+        "docs/architecture.md"
+      ],
+      "scope": [
+        "Repository changes.",
+        "Commits and branch updates.",
+        "Tool failures.",
+        "Diagnostics.",
+        "Test outcomes.",
+        "Service events.",
+        "Resource measurements.",
+        "Dependency changes.",
+        "Relevant configuration changes."
+      ],
+      "state": "Experimental",
+      "paths": [
+        "aisthesis.py"
+      ]
+    },
+    {
+      "id": "Oracle",
+      "branch": "Coordination",
+      "objective": "Reuse public research with provenance and freshness.",
+      "requires": [
+        "Cortex"
+      ],
+      "acceptance": "Two questions reuse one retrieved primary source. A changed source requires refresh and a contradictory source remains visible.",
+      "existing": null,
+      "baseline_paths": [],
+      "scope": [
+        "Adaptive query generation.",
+        "Parallel research.",
+        "Batched retrieval.",
+        "Query deduplication.",
+        "Result deduplication.",
+        "Source credibility assessment.",
+        "Relevance ranking.",
+        "Citation and provenance tracking.",
+        "Structured extraction.",
+        "Research dependency graphs.",
+        "Contradiction detection.",
+        "Content-addressed caching.",
+        "Source freshness tracking.",
+        "Incremental retrieval.",
+        "Research checkpointing.",
+        "Cross-project research reuse.",
+        "Compact research references."
+      ],
+      "state": "Proposed"
+    },
+    {
+      "id": "Chimera",
+      "branch": "Judgment",
+      "objective": "Choose a route from measured task quality and whole-workflow cost.",
+      "requires": [],
+      "acceptance": "Compare two task packets twice per route with identical tools. Abstain when correctness, cost or repeatability is unknown.",
+      "existing": "Synthetic scoring and triage",
+      "baseline_paths": [
+        "chimera.py"
+      ],
+      "scope": [
+        "Architecture.",
+        "Implementation.",
+        "Research.",
+        "Debugging.",
+        "Optimization.",
+        "Verification.",
+        "Counterexample generation.",
+        "Planning.",
+        "Tool use.",
+        "Creative ideation.",
+        "Uncertainty detection.",
+        "Required capabilities.",
+        "Historical performance.",
+        "Expected quality.",
+        "Cost.",
+        "Latency.",
+        "Available tools.",
+        "Context requirements.",
+        "Provider limitations.",
+        "Uncertainty.",
+        "Expected value of additional inference."
+      ],
+      "state": "Experimental",
+      "paths": [
+        "chimera.py"
+      ]
+    },
+    {
+      "id": "Phronesis",
+      "branch": "Judgment",
+      "objective": "Weigh benefit, risk and opportunity cost against the objective.",
+      "requires": [
+        "Telos",
+        "Metron"
+      ],
+      "acceptance": "On a held-out decision, preserve uncertainty, compare a cheaper remedy and record the actual downstream outcome.",
+      "existing": null,
+      "baseline_paths": [],
+      "scope": [
+        "Expected benefit.",
+        "Opportunity cost.",
+        "Reversibility.",
+        "Uncertainty.",
+        "Technical debt.",
+        "Maintenance burden.",
+        "Security.",
+        "Implementation complexity.",
+        "Resource expenditure.",
+        "Long-term usefulness.",
+        "Alignment with user objectives."
+      ],
+      "state": "Proposed"
+    },
+    {
+      "id": "Axiom",
+      "branch": "Trust",
+      "objective": "Verify exact claims against independent evidence and approved boundaries.",
+      "requires": [],
+      "acceptance": "Replay a preserved claim on its pinned tree and a changed tree. Execution enforcement requires separately approved boundaries.",
+      "existing": "Pinned exact-text claim",
+      "baseline_paths": [
+        "axiom.py"
+      ],
+      "scope": [
+        "Mechanically enforceable requirements.",
+        "Deterministically verifiable requirements.",
+        "Requirements requiring model or human judgment.",
+        "Filesystem access.",
+        "Network access.",
+        "Subprocess execution.",
+        "Tool capabilities.",
+        "Sensitive operations.",
+        "Resource budgets.",
+        "Protected evaluators.",
+        "Repository and artifact hashes.",
+        "Executed operations.",
+        "Test results.",
+        "Benchmark results.",
+        "Evidence references.",
+        "Limitations.",
+        "Unresolved requirements.",
+        "Independent verification status."
+      ],
+      "state": "Implemented",
+      "paths": [
+        "axiom.py"
+      ]
+    },
+    {
+      "id": "Praxis",
+      "branch": "Action",
+      "objective": "Execute typed, recoverable operations with explicit postconditions.",
+      "requires": [
+        "Telos"
+      ],
+      "acceptance": "Replay a real failed operation, detect partial success, and prove idempotent retry within original authorization.",
+      "existing": null,
+      "baseline_paths": [],
+      "scope": [
+        "Typed native operations.",
+        "Reusable workflows.",
+        "Transactional changes.",
+        "Dry-run previews.",
+        "Dependency-aware execution.",
+        "Idempotent procedures.",
+        "Checkpointing.",
+        "Recovery.",
+        "Rollback.",
+        "Execution evidence."
+      ],
+      "state": "Proposed"
+    },
+    {
+      "id": "Eidos",
+      "branch": "Design",
+      "objective": "Present evidence in a form suited to the task and reader.",
+      "requires": [
+        "Kosmos"
+      ],
+      "acceptance": "A reader can identify a blocked dependency and follow its evidence. Measure comprehension with an independent user task.",
+      "existing": "Compiled views and README",
+      "baseline_paths": [
+        "eidos.py"
+      ],
+      "scope": [
+        "Interactive dashboards.",
+        "Filterable tables.",
+        "Heatmaps.",
+        "Interactive graphs.",
+        "Node diagrams.",
+        "Timelines.",
+        "Accordions.",
+        "Exploration progress trackers.",
+        "Responsive layouts.",
+        "Progressive disclosure.",
+        "Component navigation.",
+        "Accessible interfaces.",
+        "Design tokens.",
+        "Visual consistency.",
+        "Meaningful color coding."
+      ],
+      "state": "Experimental",
+      "paths": [
+        "eidos.py"
+      ]
+    },
+    {
+      "id": "Hermes",
+      "branch": "Design",
+      "objective": "Communicate the evidence an audience needs to take action.",
+      "requires": [
+        "Telos",
+        "Eidos"
+      ],
+      "acceptance": "Compare concise and expanded evidence handoffs against independent comprehension and information-loss checks.",
+      "existing": null,
+      "baseline_paths": [],
+      "scope": [
+        "Task complexity.",
+        "User knowledge.",
+        "Explicit preferences.",
+        "Requested detail.",
+        "Available attention.",
+        "Communication medium.",
+        "Importance of uncertainty and limitations."
+      ],
+      "state": "Proposed"
+    },
+    {
+      "id": "Aesthesis",
+      "branch": "Design",
+      "objective": "Learn explicit aesthetic preferences separately from usability feedback.",
+      "requires": [
+        "Eidos"
+      ],
+      "acceptance": "Replay two conflicting project preferences. Verify boundaries and independently test the intended visual result.",
+      "existing": null,
+      "baseline_paths": [],
+      "scope": [
+        "Typography.",
+        "Color.",
+        "Spacing.",
+        "Layout.",
+        "Visual hierarchy.",
+        "Interaction style.",
+        "Application identity.",
+        "Information density.",
+        "Component relationships."
+      ],
+      "state": "Proposed"
+    },
+    {
+      "id": "Evolution",
+      "branch": "Evolution",
+      "objective": "Select or hold proposed changes under independent evaluation.",
+      "requires": [],
+      "acceptance": "Replay incident and holdout verdicts, including a cheaper candidate with a correctness regression.",
+      "existing": "Independent trial packet scoring",
+      "baseline_paths": [
+        "evolve.py"
+      ],
+      "scope": [
+        "Observable execution recording.",
+        "Reproducible experiment manifests.",
+        "Checkpointing.",
+        "Deterministic replay where applicable.",
+        "Fresh-inference comparisons where necessary.",
+        "Incident and holdout evaluation.",
+        "Regular evolution.",
+        "Meta-evolution.",
+        "Candidate mutation.",
+        "Comparative benchmarking.",
+        "Ablation testing.",
+        "Regression detection.",
+        "Failure classification.",
+        "Independent selection."
+      ],
+      "state": "Implemented",
+      "paths": [
+        "evolve.py"
+      ]
+    },
+    {
+      "id": "Sisyphus",
+      "branch": "Evolution",
+      "objective": "Test whether experience reduces total cost on unfamiliar projects.",
+      "requires": [
+        "Evolution",
+        "Metron"
+      ],
+      "acceptance": "Beat the strongest fixed control on previously unseen projects after charging acquisition, verification and retries.",
+      "existing": "Bounded exact-token campaigns",
+      "baseline_paths": [
+        "campaign.py",
+        "benchmarks/sisyphus/calibration.json"
+      ],
+      "scope": [
+        "Indexed searches.",
+        "Batched queries.",
+        "Static analysis.",
+        "Dependency analysis.",
+        "Native execution.",
+        "Vectorized operations.",
+        "Incremental computation.",
+        "Content-addressed caching.",
+        "Deterministic filtering.",
+        "Parallel candidate evaluation.",
+        "Structural transformations.",
+        "Adaptive experiment scheduling.",
+        "Classical hill-climbing.",
+        "Beam search.",
+        "Simulated annealing.",
+        "Evolutionary algorithms.",
+        "Bayesian optimization.",
+        "Successive halving.",
+        "Multi-armed bandits.",
+        "Monte Carlo tree search.",
+        "Compiler optimization passes.",
+        "Profile-guided optimization.",
+        "Automated algorithm configuration.",
+        "Meta-learning.",
+        "Cross-domain transfer learning.",
+        "Conventional hill-climbs.",
+        "Project-specific learning.",
+        "Domain-specific learning.",
+        "Ecosystem-wide optimization intelligence."
+      ],
+      "state": "Experimental",
+      "paths": [
+        "sisyphus.py",
+        "campaign.py"
+      ]
+    },
+    {
+      "id": "Capillary",
+      "branch": "Evolution",
+      "objective": "Inventory, compare and reversibly assimilate reusable capabilities.",
+      "requires": [
+        "Cortex"
+      ],
+      "acceptance": "Find a real overlapping skill, test parity on unseen cases, and rehearse restoration in an isolated inventory.",
+      "existing": null,
+      "baseline_paths": [],
+      "scope": [
+        "Existing skills.",
+        "Hill-climb methodologies.",
+        "Agent instructions.",
+        "Custom commands.",
+        "MCP tools.",
+        "Libraries.",
+        "Algorithms.",
+        "Research papers.",
+        "Developer workflows.",
+        "Verification techniques.",
+        "Optimization utilities.",
+        "External engineering tools.",
+        "Fully surpassed.",
+        "Partially surpassed.",
+        "Superior to DARVIS.",
+        "Unique and valuable.",
+        "Redundant or obsolete.",
+        "Better retained independently.",
+        "A new tool.",
+        "A specialized internal mechanism.",
+        "A new cognitive subsystem.",
+        "A genuinely new functional branch."
+      ],
+      "state": "Proposed"
+    },
+    {
+      "id": "Shakespeare",
+      "branch": "Evolution",
+      "objective": "Test architectural transformations against the strongest incremental fix.",
+      "requires": [
+        "Metron"
+      ],
+      "acceptance": "Compare equivalent original and alternative implementations on two real repos including cold start and correctness.",
+      "existing": null,
+      "baseline_paths": [],
+      "scope": [
+        "Complete system rewrites.",
+        "Partial native rewrites.",
+        "Alternative programming languages.",
+        "Hybrid language architectures.",
+        "Runtime replacement.",
+        "Compiler specialization.",
+        "Interpreter specialization.",
+        "Algorithmic transformations.",
+        "Memory representation improvements.",
+        "Architectural layer elimination.",
+        "Specialized computational engines.",
+        "Execution latency.",
+        "Throughput.",
+        "Startup time.",
+        "Idle resource consumption.",
+        "Memory usage.",
+        "Allocation behavior.",
+        "Concurrency.",
+        "Deployment.",
+        "Portability.",
+        "Interoperability.",
+        "Security.",
+        "Maintainability.",
+        "Migration complexity."
+      ],
+      "state": "Proposed"
+    },
+    {
+      "id": "Metron",
+      "branch": "Evolution",
+      "objective": "Compare reproducible trials with explicit sampling and units.",
+      "requires": [],
+      "acceptance": "Detect a wrong fast candidate, mismatched observation pairs and missing acquisition cost on a second dataset.",
+      "existing": "Sisyphus calibration evidence only",
+      "baseline_paths": [
+        "benchmarks/sisyphus/calibration.json"
+      ],
+      "scope": [
+        "Software performance.",
+        "Algorithms.",
+        "Programming languages.",
+        "Compilers.",
+        "Runtimes.",
+        "AI models.",
+        "Agent harnesses.",
+        "Token efficiency.",
+        "Context management.",
+        "Delegation.",
+        "Councils.",
+        "Research.",
+        "Rendering.",
+        "Simulation.",
+        "Networking.",
+        "User interfaces.",
+        "Knowledge retrieval.",
+        "Hill-climbing.",
+        "Security.",
+        "Correctness.",
+        "Developer experience.",
+        "Architectural complexity.",
+        "Hardware utilization.",
+        "Benchmark identity and version.",
+        "Objective and workload classification.",
+        "Repository snapshot.",
+        "Candidate and baseline identities.",
+        "Hardware and environment.",
+        "Independent evaluator identity.",
+        "Correctness gates.",
+        "Metrics and units.",
+        "Sampling methodology.",
+        "Raw observations.",
+        "Statistical summaries.",
+        "Resource consumption.",
+        "Known limitations.",
+        "Reproduction instructions.",
+        "Evidence references.",
+        "Verified task completion.",
+        "Total inference expenditure.",
+        "Context overhead.",
+        "Child-agent work.",
+        "Retries.",
+        "Delegation.",
+        "Time to useful evidence.",
+        "Time to first verified improvement.",
+        "Total completion time.",
+        "Human intervention.",
+        "Instruction compliance.",
+        "Recovery from failures.",
+        "Cost per verified outcome."
+      ],
+      "state": "Experimental",
+      "paths": [
+        "metron.py"
+      ]
+    },
+    {
+      "id": "Homeostasis",
+      "branch": "Evolution",
+      "objective": "Reserve and reconcile bounded resources at a provider that can spend them.",
+      "requires": [],
+      "acceptance": "Have two consumers compete for the last allowance. Test retry, cancellation, restart, settlement and an unknown price.",
+      "existing": null,
+      "baseline_paths": [
+        "docs/architecture.md"
+      ],
+      "scope": [
+        "CPU budgets.",
+        "Memory budgets.",
+        "Storage limits.",
+        "Agent concurrency.",
+        "Inference budgets.",
+        "Provider limits.",
+        "External request budgets.",
+        "Background activity.",
+        "Experiment duration.",
+        "Workload placement.",
+        "Idle resource consumption."
+      ],
+      "state": "Experimental",
+      "paths": [
+        "homeostasis.py"
+      ]
+    },
+    {
+      "id": "Psychotic",
+      "branch": "Creative",
+      "objective": "Generate unconventional, testable engineering hypotheses.",
+      "requires": [
+        "Oracle"
+      ],
+      "acceptance": "Test a concrete invention against a conventional alternative on a real engineering problem and preserve the rejection conditions.",
+      "existing": null,
+      "baseline_paths": [],
+      "scope": [
+        "Cross-disciplinary analogy.",
+        "Combinatorial invention.",
+        "Assumption inversion.",
+        "Counterfactual architectures.",
+        "Extreme performance hypotheses.",
+        "Representation transformations.",
+        "Algorithm substitution.",
+        "Abstraction elimination.",
+        "Constraint-driven invention.",
+        "Speculative computational architectures.",
+        "Reconsidering previously rejected ideas under new conditions."
+      ],
+      "state": "Proposed"
+    },
+    {
+      "id": "Alchemy",
+      "branch": "Creative",
+      "objective": "Refine a creative hypothesis into a falsifiable experiment.",
+      "requires": [
+        "Psychotic",
+        "Metron"
+      ],
+      "acceptance": "Preserve the intended breakthrough, freeze the constraints and show whether it transfers to an unfamiliar project.",
+      "existing": null,
+      "baseline_paths": [],
+      "scope": [
+        "Adaptive precision.",
+        "Sparse computation.",
+        "Hierarchical representations.",
+        "Procedural generation.",
+        "Approximate algorithms with measurable error bounds.",
+        "Incremental computation.",
+        "Hardware acceleration.",
+        "Caching.",
+        "Precomputation.",
+        "Specialized compilers.",
+        "Mathematical reformulation.",
+        "Hybrid architectures."
+      ],
+      "state": "Proposed"
+    }
+  ],
+  "delivery": [
+    {
+      "id": "Initialization",
+      "requires": [
+        "Odyssey"
+      ],
+      "acceptance": "Discover the canonical skill and use a new thread to resolve the subject repo, objective, mode and available capabilities.",
+      "state": "Experimental",
+      "paths": [
+        "odyssey.py",
+        "skills/darvis/SKILL.md"
+      ]
+    },
+    {
+      "id": "DumbMCP",
+      "requires": [
+        "Synapse",
+        "Odyssey"
+      ],
+      "acceptance": "A second real T3 client reads only published compact references and discovers the selected version.",
+      "state": "Experimental",
+      "paths": [
+        "thread_gateway.mjs",
+        "cortex_reader.py",
+        "labs_gateway.mjs"
+      ]
+    },
+    {
+      "id": "Delivery",
+      "requires": [
+        "Axiom"
+      ],
+      "acceptance": "Obtain independent policy approval for executable bundles, stage on a fresh installation, pin a running reader, test upgrade and rollback.",
+      "state": "Experimental",
+      "paths": [
+        "release.py"
+      ]
+    },
+    {
+      "id": "Nightly",
+      "requires": [
+        "Delivery"
+      ],
+      "acceptance": "A real scheduled run qualifies, rejects a bad candidate and restores last-known-good without modifying active threads.",
+      "state": "Proposed"
+    },
+    {
+      "id": "Workspace",
+      "requires": [
+        "Kosmos",
+        "Capillary",
+        "Praxis"
+      ],
+      "acceptance": "Trace affected consumers and rehearse a reversible relocation. Obtain exact approval before changing live locations.",
+      "state": "Proposed"
+    },
+    {
+      "id": "Documentation",
+      "requires": [
+        "Eidos",
+        "Odyssey"
+      ],
+      "acceptance": "Generated documentation agrees with executable evidence at a pinned revision and retains visible unresolved work.",
+      "state": "Experimental",
+      "paths": [
+        "eidos.py"
+      ]
+    }
+  ]
+}
