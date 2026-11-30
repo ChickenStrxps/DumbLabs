@@ -107,13 +107,7 @@ def read(db, handle):
     return {**payload, "replaced_by": replaced[0] if replaced else None}
 
 
-def search(db, query, limit=10):
-    """Rank current records by matching words. Require both terms for two-word queries and two matches for longer queries."""
-    wanted = words(query) - FILLER
-    if not wanted:
-        raise ValueError("Expected at least one search word besides filler such as how, the or best")
-    needed = min(2, len(wanted))
-    hits = []
+def documents(db):
     rows = db.execute("SELECT a.handle, a.payload, f.saved, f.replaced_by FROM artifacts a "
                       "LEFT JOIN findings f ON f.handle=a.handle").fetchall()
     # Older corrections did not copy tags. Index their ancestors without rewriting content-addressed payloads.
@@ -142,7 +136,18 @@ def search(db, query, limit=10):
         else:
             text = " ".join([card["target"], card["change"], card["metric"]])
             brief = {"experiment": card["change"], "target": card["target"], "status": card["decision"]}
-        score = len(wanted & words(text))
+        yield handle, brief, saved or 0, words(text)
+
+
+def search(db, query, limit=10):
+    """Rank current records by matching words. Require both terms for two-word queries and two matches for longer queries."""
+    wanted = words(query) - FILLER
+    if not wanted:
+        raise ValueError("Expected at least one search word besides filler such as how, the or best")
+    needed = min(2, len(wanted))
+    hits = []
+    for handle, brief, saved, tokens in documents(db):
+        score = len(wanted & tokens)
         if score >= needed:
             hits.append((score, saved or 0, handle, brief))
     hits.sort(key=lambda h: (-h[0], -h[1], h[2]))
