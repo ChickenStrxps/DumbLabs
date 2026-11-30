@@ -89,6 +89,16 @@ def put(db, obj):
     return handle
 
 
+def event(db, resource, kind, objective, previous, evidence):
+    """Append a content-addressed observation within the caller's transaction."""
+    dependencies = list(dict.fromkeys([resource, objective, *([previous] if previous else []), *evidence]))
+    for handle in dependencies:
+        if not db.execute("SELECT 1 FROM artifacts WHERE handle=?", (handle,)).fetchone():
+            raise ValueError("Unknown event dependency")
+    return put(db, dict(contract="synapse.event/v1", resource=resource, kind=kind,
+                        objective=objective, previous=previous, depends=dependencies))
+
+
 def artifact(db, handle, tree):
     row = db.execute("SELECT payload FROM artifacts WHERE handle=?", (handle,)).fetchone()
     if not row:
