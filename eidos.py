@@ -8,6 +8,7 @@ import sqlite3
 from typing import Literal, TypedDict
 
 import cortex
+import kosmos
 import synapse
 
 ROOT = Path(__file__).resolve().parent
@@ -39,7 +40,7 @@ def select(catalog, intent, width, preferred=None):
 def render(catalog, view):
     if view["catalog"] != synapse.digest(catalog) or view["component"] not in COMPONENTS:
         raise ValueError("Invalid component or stale catalog")
-    parts = ['<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Resource catalog</title><style>body{font:1rem/1.5 system-ui;max-width:72rem;margin:auto;padding:1rem;overflow-wrap:anywhere}th,td{text-align:left;padding:.3rem}summary{cursor:pointer}</style><main><h1>Resource catalog</h1>']
+    parts = ['<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Resource catalog</title><style>body{font:1rem/1.5 system-ui;max-width:72rem;margin:auto;padding:1rem;overflow-wrap:anywhere}pre{white-space:pre-wrap}th,td{text-align:left;padding:.3rem}summary{cursor:pointer}</style><main><h1>Resource catalog</h1>']
     table = view["component"] == "table"
     if table:
         parts.append('<table><caption>Resources by classification</caption><tr><th scope="col">Kind</th><th scope="col">Resource</th></tr>')
@@ -75,8 +76,19 @@ def render(catalog, view):
 def readme():
     data = json.loads((ROOT/"docs/capabilities.json").read_text(encoding="utf-8-sig"))
     lines = ["# DumbLabs", "", data["summary"], "", "| System | Status | Capability |", "| --- | --- | --- |"]
-    for name, status, detail, source in data["systems"]:
-        if not (ROOT/source).is_file() or status not in {"Implemented", "Prototype"}:
+    capability_rows = [dict(id="system:"+name, kind="tool", depends=[source],
+                            name=name, status=status, detail=detail)
+                       for name, status, detail, source in data["systems"]]
+    sources = sorted({row["depends"][0] for row in capability_rows})
+    source_rows = [dict(id=source, kind=kosmos.classify(source))
+                   for source in sources if (ROOT/source).is_file()]
+    catalog = kosmos.organize(capability_rows + source_rows)
+    if catalog["attention"]:
+        raise ValueError(f"Missing capability evidence: {catalog['attention']}")
+    for capability in capability_rows:
+        name, status, detail = (capability[k] for k in ("name", "status", "detail"))
+        source = capability["depends"][0]
+        if status not in {"Implemented", "Prototype"}:
             raise ValueError(f"Invalid capability evidence for {name}")
         lines.append(f"| [{name}]({source}) | {status} | {detail} |")
     return "\n".join(lines + ["", data["links"], ""])

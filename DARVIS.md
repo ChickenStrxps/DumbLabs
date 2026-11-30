@@ -20,7 +20,9 @@ command and fix the table. Do not claim or call anything marked **Not yet**.
 | **Axiom** (check claims) | Records exact-text claims about DumbLabs. The laptop rechecks recent ones after about 30 minutes without a user message. | Claims about other repositories, automatic recording, or enforced file, network and tool limits |
 | **Chimera** (choose models) | Scores small synthetic trials. On the laptop, it triages claims that fail or cannot be checked. | Choosing models for normal work, or writing to issues and PRs |
 | **Evolution** (test fixes) | Records measured trials and returns **hold** or **recommend** | Finding or writing fixes, or promoting its own changes |
-| **DumbMCP** (deliver tools) | A separate gateway that does not offer DumbLabs tools | Any DARVIS tool for agents |
+| **Kosmos** | Indexes committed paths and Cortex records, compares catalogs and applies explicit grouping preferences | Ecosystem-wide event subscriptions and qualified model escalation |
+| **Eidos** | Compiles catalog views and README, checks manifest drift and remembers explicit presentation choices | Measured comprehension and satisfaction |
+| **DumbMCP** | Embedded gateway can serve explicitly published Eidos view references | Installed Eidos provider in the default gateway |
 | **Releases** | Packaging and channel code | Installed Stable or Labs builds, a `labs` branch, a running nightly, or tested upgrade and rollback |
 
 ## Modes

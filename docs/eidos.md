@@ -49,3 +49,9 @@ outside collapsed groups. Proximity within a classification is a design
 hypothesis; test comprehension before making it a learned preference.
 [Local measurements](catalog-benchmark.json) cover lookup, render time and
 representation size. They exclude model tokenization and user outcomes.
+
+Eidos passes subsystem records and their evidence dependencies through Kosmos
+before rendering the capability table. Missing evidence files and duplicate
+subsystem IDs fail compilation. Axiom can independently checkpoint the CI rule.
+Chimera has no qualified model route for this operation; compilation is deterministic.
+Evolution records independently evaluated classification changes in Cortex.
