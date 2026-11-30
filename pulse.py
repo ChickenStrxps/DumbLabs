@@ -148,6 +148,16 @@ def locate(db):
     return row[0] if row and row[1] > now() - STALE_MS else None
 
 
+def join(db, name, folder):
+    """Find this thread's instance. If the tool names another project, start a linked one for it."""
+    instance = locate(db)
+    if instance and folder and not os.environ.get("DARVIS_INSTANCE"):
+        current = read(db, instance)
+        if current["project"] != name:
+            return begin(db, name, current["mode"], instance)
+    return instance
+
+
 def located(db):
     instance = locate(db)
     if not instance:
@@ -224,7 +234,7 @@ def start(region, action, folder=None, **new):
                     if running:  # One tool using another stays in the same instance.
                         instance = running[-1][0]
                     else:
-                        instance = begin(db, name, **new) if new else locate(db) or begin(db, name)
+                        instance = begin(db, name, **new) if new else join(db, name, folder) or begin(db, name)
                     signal(db, instance, region, "working", action)
                 known = plan(db, instance)
     except Exception as error:  # A recording problem must never stop the tool.

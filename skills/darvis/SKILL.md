@@ -72,7 +72,9 @@ instance, and each tool's handoff names the next region.
 
 **Choosing an instance.** The tools find it from the client's thread ID. If each
 command starts a new instance, the client does not share its ID. Set
-`DARVIS_INSTANCE` to the `instance` from `init` in every command. Give a child
+`DARVIS_INSTANCE` to the `instance` from `init` in every command. Naming another
+project's `--repo` starts a linked instance for that project. If you only need
+its evidence for this task, set `DARVIS_INSTANCE` for that command. Give a child
 agent your `instance`. It starts its own with `--parent INSTANCE`, then sets
 `DARVIS_INSTANCE` to its own in every command.
 

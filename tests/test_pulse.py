@@ -151,6 +151,26 @@ class PulseTest(unittest.TestCase):
         self.assertIsNone(json.loads(done.stdout)["instance"])
         self.assertIn("Unknown parent", done.stderr)
 
+    def test_two_projects_in_one_thread_never_share_an_instance(self):
+        first = self.init("--mode", "Labs")["instance"]
+        other = self.make("other")
+
+        def checkpoint(repo, **settings):
+            return self.tool("axiom.py", "--repo", repo, "checkpoint", "stays", "a.txt", "otter", "1",
+                             **settings).handoff["instance"]
+
+        self.assertEqual(checkpoint(self.repo), first)
+        second = checkpoint(other)
+        record = self.instance(second)
+        self.assertEqual((record["project"], record["mode"], record["parent"]), ("other", "Labs", first))
+        # The thread has moved to the second project, so commands that do not name one follow it.
+        self.assertEqual(self.find().handoff["instance"], second)
+        third = checkpoint(self.repo)
+        self.assertNotIn(third, (first, second))
+        self.assertEqual((self.instance(third)["project"], self.instance(third)["parent"]), ("demo", second))
+        # Choosing an instance is how one task uses evidence from another project.
+        self.assertEqual(checkpoint(other, DARVIS_INSTANCE=first), first)
+
     def test_parallel_first_runs_share_one_instance_and_lose_nothing(self):
         with ThreadPoolExecutor(12) as pool:
             runs = list(pool.map(lambda n: self.find(), range(24)))
