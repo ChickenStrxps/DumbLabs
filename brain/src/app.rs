@@ -1,0 +1,781 @@
+//! The window: pick a task, then watch or replay which regions it really used.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use eframe::egui::{
+    self, Align2, Color32, CornerRadius, FontId, Key, Mesh, Pos2, Rect, Response, RichText, Role, Sense, Shape,
+    Stroke, StrokeKind, Ui, Vec2, WidgetInfo, epaint::{CubicBezierShape, RectShape}, vec2,
+};
+use serde_json::Value;
+
+use crate::model::{Brain, Look, Proof, Shown, family};
+use crate::store::{Event, Instance, Report, Source, State};
+
+/// How long a region keeps glowing after it finishes.
+const GLOW: i64 = 8_000;
+const PER_EVENT: f64 = 0.7;
+
+const BACK: Color32 = Color32::from_rgb(10, 13, 20);
+const PANEL: Color32 = Color32::from_rgb(15, 19, 28);
+const CARD: Color32 = Color32::from_rgb(24, 30, 43);
+const TEXT: Color32 = Color32::from_rgb(232, 237, 246);
+const SOFT: Color32 = Color32::from_rgb(160, 170, 188);
+const FAINT: Color32 = Color32::from_rgb(122, 133, 153);
+const NEXT: Color32 = Color32::from_rgb(196, 164, 255);
+
+/// A card's width and height beside the brain's own width of about 1.
+pub const CARD_SIZE: (f32, f32) = (0.117, 0.052);
+
+/// Each region's place in a brain seen from the left, with the front on the left.
+#[rustfmt::skip]
+pub const PLACES: [(&str, f32, f32); 24] = [
+    ("Telos", 0.165, 0.305), ("Odyssey", 0.165, 0.385), ("Kairos", 0.205, 0.465),
+    ("Chimera", 0.285, 0.165), ("Phronesis", 0.295, 0.245),
+    ("Praxis", 0.480, 0.100),
+    ("Psychotic", 0.425, 0.195), ("Alchemy", 0.550, 0.195),
+    ("Synapse", 0.500, 0.290), ("Aisthesis", 0.435, 0.370), ("Oracle", 0.570, 0.370),
+    ("Axiom", 0.705, 0.185),
+    ("Cortex", 0.340, 0.500), ("Kosmos", 0.480, 0.480), ("Noesis", 0.400, 0.590),
+    ("Eidos", 0.800, 0.290), ("Hermes", 0.835, 0.370), ("Aesthesis", 0.810, 0.450),
+    ("Evolution", 0.690, 0.685), ("Sisyphus", 0.815, 0.670), ("Capillary", 0.940, 0.685),
+    ("Shakespeare", 0.690, 0.775), ("Metron", 0.815, 0.790), ("Homeostasis", 0.940, 0.775),
+];
+#[rustfmt::skip]
+pub const BRANCHES: [(&str, f32, f32); 9] = [
+    ("Executive", 0.165, 0.258), ("Judgment", 0.300, 0.118), ("Action", 0.480, 0.053),
+    ("Creative", 0.490, 0.148), ("Coordination", 0.500, 0.243), ("Trust", 0.705, 0.138),
+    ("Cognitive", 0.315, 0.548), ("Design", 0.790, 0.243), ("Evolution", 0.815, 0.618),
+];
+#[rustfmt::skip]
+const CEREBRUM: [(f32, f32); 23] = [
+    (0.095, 0.455), (0.078, 0.360), (0.095, 0.255), (0.155, 0.150), (0.245, 0.080), (0.360, 0.035), (0.480, 0.018),
+    (0.600, 0.028), (0.710, 0.068), (0.805, 0.135), (0.880, 0.225), (0.922, 0.335), (0.918, 0.440), (0.870, 0.520),
+    (0.790, 0.560), (0.700, 0.570), (0.620, 0.600), (0.530, 0.645), (0.430, 0.665), (0.330, 0.645), (0.260, 0.590),
+    (0.195, 0.545), (0.130, 0.515),
+];
+#[rustfmt::skip]
+const CEREBELLUM: [(f32, f32); 10] = [
+    (0.615, 0.720), (0.640, 0.640), (0.730, 0.595), (0.835, 0.590), (0.940, 0.615), (1.010, 0.690), (1.000, 0.800),
+    (0.900, 0.860), (0.760, 0.860), (0.650, 0.815),
+];
+const STEM: [(f32, f32); 6] =
+    [(0.505, 0.640), (0.590, 0.610), (0.620, 0.720), (0.632, 0.880), (0.570, 0.885), (0.545, 0.750)];
+
+fn color(shown: Shown) -> Color32 {
+    match shown {
+        Shown::Running => Color32::from_rgb(86, 204, 255),
+        Shown::Done => Color32::from_rgb(98, 220, 146),
+        Shown::Failed => Color32::from_rgb(255, 116, 116),
+        Shown::Skipped => Color32::from_rgb(165, 174, 192),
+        Shown::Blocked => Color32::from_rgb(247, 187, 82),
+        Shown::Unknown => Color32::from_rgb(230, 150, 220),
+        Shown::Planned => Color32::from_rgb(150, 168, 230),
+        Shown::Idle => Color32::from_rgb(134, 146, 168),
+        Shown::Proposed => Color32::from_rgb(118, 128, 147),
+    }
+}
+
+/// Data from the background threads.
+#[derive(Default)]
+pub struct Inbox {
+    pub report: Option<Report>,
+    pub roadmap: Option<Value>,
+}
+
+pub type Feed = Arc<Mutex<Inbox>>;
+
+pub struct App {
+    feed: Feed,
+    brain: Arc<Brain>,
+    report: Report,
+    project: Option<String>,
+    selected: Option<(Source, String)>,
+    /// Always show the task with the newest activity.
+    follow: bool,
+    /// How many events replay shows, or None to show everything live.
+    shown: Option<usize>,
+    playing: bool,
+    moved: f64,
+    region: Option<String>,
+    links: bool,
+    reduced: bool,
+    clock: fn() -> i64,
+}
+
+impl App {
+    pub fn new(ctx: &egui::Context, feed: Feed, reduced: bool, clock: fn() -> i64) -> Self {
+        ctx.set_theme(egui::Theme::Dark);
+        ctx.all_styles_mut(|style| {
+            style.visuals.panel_fill = PANEL;
+            style.visuals.window_fill = PANEL;
+            style.visuals.override_text_color = Some(TEXT);
+            style.visuals.selection.bg_fill = Color32::from_rgb(52, 73, 122);
+            style.visuals.selection.stroke = Stroke::new(1.5, Color32::WHITE);
+            style.spacing.item_spacing = vec2(8.0, 6.0);
+            if reduced {
+                style.animation_time = 0.0;
+            }
+        });
+        Self {
+            feed,
+            brain: Arc::new(Brain::new()),
+            report: Report::default(),
+            project: None,
+            selected: None,
+            follow: true,
+            shown: None,
+            playing: false,
+            moved: 0.0,
+            region: None,
+            links: false,
+            reduced,
+            clock,
+        }
+    }
+
+    pub fn selected(&self) -> Option<&Arc<Instance>> {
+        let (source, id) = self.selected.as_ref()?;
+        self.report.instances.iter().find(|found| found.source == *source && found.id == *id)
+    }
+
+    /// How many events are on screen.
+    pub fn visible(&self) -> usize {
+        let all = self.selected().map_or(0, |found| found.events.len());
+        self.shown.map_or(all, |shown| shown.min(all))
+    }
+
+    fn receive(&mut self) {
+        let (report, roadmap) = {
+            let mut inbox = self.feed.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            (inbox.report.take(), inbox.roadmap.take())
+        };
+        if let Some(report) = report {
+            self.report = report;
+        }
+        if let Some(roadmap) = roadmap {
+            Arc::make_mut(&mut self.brain).apply(&roadmap);
+        }
+        let gone = self.project.as_ref().is_some_and(|name| !self.report.instances.iter().any(|i| i.project == *name));
+        if gone {
+            self.project = None;
+        }
+        if self.follow || self.selected().is_none() {
+            let newest = self.in_project().next().map(|found| (found.source.clone(), found.id.clone()));
+            if newest != self.selected {
+                self.selected = newest;
+                self.shown = None;
+                self.playing = false;
+            }
+        }
+    }
+
+    fn in_project(&self) -> impl Iterator<Item = &Arc<Instance>> {
+        self.report.instances.iter().filter(|found| self.project.as_ref().is_none_or(|name| found.project == *name))
+    }
+
+    fn seek(&mut self, shown: usize) {
+        // Replay looks at one task, so it must not jump to another one.
+        self.follow = false;
+        self.playing = false;
+        self.shown = Some(shown);
+    }
+
+    fn advance(&mut self, ui: &Ui, total: usize) {
+        if !self.playing {
+            return;
+        }
+        let time = ui.input(|input| input.time);
+        let shown = self.shown.unwrap_or(total);
+        if shown >= total {
+            self.playing = false;
+        } else if time - self.moved >= PER_EVENT {
+            self.shown = Some(shown + 1);
+            self.moved = time;
+        }
+        ui.ctx().request_repaint_after(Duration::from_millis(50));
+    }
+
+    fn keys(&mut self, ui: &Ui, total: usize) {
+        // A focused control uses the arrow keys itself.
+        if total == 0 || ui.ctx().memory(|memory| memory.focused().is_some()) {
+            return;
+        }
+        let (left, right, home, end) = ui.input(|input| {
+            let pressed = |key| input.key_pressed(key);
+            (pressed(Key::ArrowLeft), pressed(Key::ArrowRight), pressed(Key::Home), pressed(Key::End))
+        });
+        let now = self.shown.unwrap_or(total).min(total);
+        if left {
+            self.seek(now.saturating_sub(1));
+        } else if right && self.shown.is_some() {
+            self.seek((now + 1).min(total));
+        } else if home {
+            self.seek(0);
+        } else if end {
+            self.shown = None;
+            self.playing = false;
+        }
+    }
+
+    fn top(&mut self, ui: &mut Ui) {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new("DARVIS brain").size(18.0).strong());
+            ui.separator();
+            let mut names: Vec<&str> = self.report.instances.iter().map(|found| found.project.as_str()).collect();
+            names.sort_unstable();
+            names.dedup();
+            let mut chosen = self.project.clone();
+            egui::ComboBox::from_label("Project")
+                .selected_text(chosen.clone().unwrap_or_else(|| "All projects".into()))
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut chosen, None, "All projects");
+                    for name in names {
+                        ui.selectable_value(&mut chosen, Some(name.to_owned()), name);
+                    }
+                });
+            if chosen != self.project {
+                self.project = chosen;
+                // Never keep showing a task from a project that is not chosen.
+                if !self.in_project().any(|found| self.selected() == Some(found)) {
+                    self.selected = None;
+                    self.shown = None;
+                    self.playing = false;
+                }
+            }
+            if ui.checkbox(&mut self.follow, "Follow newest activity").changed() && self.follow {
+                self.shown = None;
+                self.playing = false;
+            }
+            ui.checkbox(&mut self.links, "Build order");
+            ui.checkbox(&mut self.reduced, "Reduce motion");
+        });
+        let proof = match &self.brain.proof {
+            Proof::Checked(commit) => format!("Region states: checked by Odyssey at commit {commit}"),
+            Proof::Claimed => "Region states: claimed in the registry, not checked".into(),
+        };
+        ui.label(RichText::new(proof).size(12.0).color(SOFT));
+        for message in &self.report.messages {
+            let text = format!("! {message}");
+            ui.label(RichText::new(text).color(color(Shown::Blocked)));
+        }
+    }
+
+    fn tasks(&mut self, ui: &mut Ui, now: i64) {
+        ui.add_space(6.0);
+        ui.label(RichText::new("Tasks").size(15.0).strong());
+        ui.label(RichText::new("Each DARVIS use is its own instance.").size(12.0).color(SOFT));
+        let mut picked = None;
+        let all: Vec<&Instance> = self.in_project().map(Arc::as_ref).collect();
+        if all.is_empty() {
+            ui.add_space(12.0);
+            ui.label("Nothing recorded yet.");
+        }
+        let rows = family(&all);
+        egui::ScrollArea::vertical().auto_shrink(false).show_rows(ui, 42.0, rows.len(), |ui, range| {
+            for (found, depth) in &rows[range] {
+                let current = self.selected().is_some_and(|one| one.id == found.id && one.source == found.source);
+                let place = match found.source {
+                    Source::Local => String::new(),
+                    Source::GitHub(run) => format!("GitHub run {run}, "),
+                };
+                let child = if *depth > 0 { "child, " } else { "" };
+                let events = found.events.len();
+                let detail = format!(
+                    "{child}{place}{}, {events} event{}, {}",
+                    found.mode,
+                    if events == 1 { "" } else { "s" },
+                    ago(now - found.last())
+                );
+                let size = vec2(ui.available_width(), 42.0);
+                let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+                let spoken = format!("{} {}, {detail}", found.project, short(&found.id));
+                response.widget_info(|| WidgetInfo::selected(Role::Button, true, current, &spoken));
+                let inner = rect.with_min_x(rect.min.x + 14.0 * (*depth).min(5) as f32).shrink(1.0);
+                let fill = if current { Color32::from_rgb(40, 56, 94) } else { CARD };
+                ui.painter().rect(inner, 6.0, fill, outline(&response, current), StrokeKind::Inside);
+                let painter = ui.painter().with_clip_rect(inner.shrink(4.0).intersect(ui.clip_rect()));
+                let title = format!("{}  {}", found.project, short(&found.id));
+                let left = inner.min + vec2(9.0, 5.0);
+                painter.text(left, Align2::LEFT_TOP, title, FontId::proportional(13.0), TEXT);
+                let below = left + vec2(0.0, 17.0);
+                painter.text(below, Align2::LEFT_TOP, &detail, FontId::proportional(11.0), SOFT);
+                if response.on_hover_text(&detail).clicked() {
+                    picked = Some((found.source.clone(), found.id.clone()));
+                }
+            }
+        });
+        if let Some(picked) = picked {
+            self.selected = Some(picked);
+            self.follow = false;
+            self.shown = None;
+            self.playing = false;
+        }
+    }
+
+    fn replay(&mut self, ui: &mut Ui, events: &[Event]) {
+        let total = events.len();
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            let mut live = self.shown.is_none();
+            if ui.selectable_label(live, "Live").clicked() {
+                live = true;
+                self.shown = None;
+                self.playing = false;
+            }
+            ui.add_enabled_ui(total > 0, |ui| {
+                let label = if self.playing { "Pause" } else { "Replay" };
+                if ui.button(label).clicked() {
+                    self.playing = !self.playing;
+                    self.follow = false;
+                    self.moved = ui.input(|input| input.time);
+                    if self.playing && self.visible() >= total {
+                        self.shown = Some(0);
+                    }
+                }
+                let mut at = self.visible();
+                if ui.button("Back").clicked() {
+                    self.seek(at.saturating_sub(1));
+                }
+                if ui.button("Forward").clicked() && !live {
+                    self.seek((at + 1).min(total));
+                }
+                ui.spacing_mut().slider_width = (ui.available_width() - 190.0).clamp(80.0, 600.0);
+                let slider = egui::Slider::new(&mut at, 0..=total.max(1)).show_value(false).text("Event");
+                if ui.add(slider).changed() {
+                    self.seek(at.min(total));
+                }
+            });
+            let at = self.visible();
+            let time = match (at.checked_sub(1).and_then(|last| events.get(last)), events.first()) {
+                (Some(last), Some(first)) => format!(", +{:.1}s", (last.at - first.at) as f64 / 1000.0),
+                _ => String::new(),
+            };
+            ui.label(format!("{at} of {total}{time}"));
+        });
+        ui.horizontal_wrapped(|ui| {
+            for shown in Shown::ALL {
+                let (rect, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+                mark(ui.painter(), rect.center(), 5.5, shown, color(shown));
+                ui.label(RichText::new(shown.word()).size(12.0).color(SOFT));
+                ui.add_space(6.0);
+            }
+        });
+        ui.add_space(2.0);
+    }
+
+    fn details(&mut self, ui: &mut Ui, looks: &std::collections::BTreeMap<&str, Look>, found: Option<&Instance>) {
+        ui.add_space(6.0);
+        if let Some(region) = self.region.clone().and_then(|id| self.brain.region(&id)) {
+            ui.label(RichText::new(&region.id).size(17.0).strong());
+            ui.label(RichText::new(format!("{} branch, {}", region.branch, region.state)).color(SOFT));
+            ui.label(&region.objective);
+            if !region.requires.is_empty() {
+                let text = format!("Must be built first: {}", region.requires.join(", "));
+                ui.label(RichText::new(text).size(12.0).color(SOFT));
+            }
+            if let Some(look) = looks.get(region.id.as_str()) {
+                ui.label(format!("In this task: {}", look.shown.word()));
+            }
+            if ui.button("Show the whole task").clicked() {
+                self.region = None;
+            }
+            ui.separator();
+        }
+        let Some(found) = found else {
+            ui.label("Pick a task to see its steps and events.");
+            return;
+        };
+        ui.label(RichText::new(format!("{}  {}", found.project, short(&found.id))).size(15.0).strong());
+        if let Some(reason) = found.broken {
+            ui.label(RichText::new(format!("! {reason}")).color(color(Shown::Failed)));
+        }
+        if found.partial {
+            ui.label(RichText::new("Only this task's newest events are shown.").color(SOFT));
+        }
+        let visible = self.visible().min(found.events.len());
+        let events = &found.events[..visible];
+        let mut seek = None;
+        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            if self.region.is_none() {
+                ui.label(RichText::new("Steps").strong());
+                for (step, settled) in self.brain.plan(&found.mode, events) {
+                    let shown = match settled {
+                        Some(State::Done) => Shown::Done,
+                        Some(State::Skipped) => Shown::Skipped,
+                        Some(State::Blocked) => Shown::Blocked,
+                        Some(State::Failed) => Shown::Failed,
+                        Some(State::Working) | None => Shown::Planned,
+                    };
+                    ui.horizontal(|ui| {
+                        let (rect, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+                        mark(ui.painter(), rect.center(), 5.5, shown, color(shown));
+                        ui.label(format!("{}, {}: {}", step.id, step.region, shown.word())).on_hover_text(&step.when);
+                    });
+                }
+                ui.separator();
+            }
+            ui.label(RichText::new("Events, newest first").strong());
+            let wanted = |event: &&Event| self.region.as_ref().is_none_or(|region| event.region == *region);
+            for (index, event) in events.iter().enumerate().rev().filter(|(_, event)| wanted(event)).take(200) {
+                let what = event.action.as_ref().or(event.step.as_ref()).map_or("", String::as_str);
+                let why = event.why.as_ref().map_or(String::new(), |why| format!(" ({why})"));
+                let state = match event.state {
+                    State::Working => "started",
+                    State::Done => "done",
+                    State::Failed => "failed",
+                    State::Skipped => "skipped",
+                    State::Blocked => "blocked",
+                };
+                let text = format!("{}. {} {what} {state}{why}", index + 1, event.region);
+                if ui.add(egui::Button::new(text).wrap().frame(false)).clicked() {
+                    seek = Some(index + 1);
+                }
+            }
+            if !events.iter().any(|event| wanted(&event)) {
+                ui.label(RichText::new("None yet.").color(SOFT));
+            }
+        });
+        if let Some(shown) = seek {
+            self.seek(shown);
+        }
+    }
+
+    fn brain(&mut self, ui: &mut Ui, looks: &std::collections::BTreeMap<&str, Look>, events: &[Event], now: i64) {
+        let area = ui.available_rect_before_wrap();
+        let scale = (area.width() / 1.0).min(area.height() / 0.91);
+        let origin = area.center() - vec2(0.54, 0.452) * scale;
+        let at = |x: f32, y: f32| origin + vec2(x, y) * scale;
+        let time = ui.input(|input| input.time);
+        draw_brain(ui, &at, scale);
+
+        let small = FontId::proportional((scale * 0.0125).clamp(9.0, 12.0));
+        for (name, x, y) in BRANCHES {
+            ui.painter().text(at(x, y), Align2::CENTER_CENTER, name.to_uppercase(), small.clone(), FAINT);
+        }
+        let size = vec2(CARD_SIZE.0, CARD_SIZE.1) * scale;
+        let rects: std::collections::BTreeMap<&str, Rect> =
+            PLACES.iter().map(|(id, x, y)| (*id, Rect::from_center_size(at(*x, *y), size))).collect();
+
+        if self.links {
+            for region in &self.brain.regions {
+                for needed in &region.requires {
+                    if let (Some(from), Some(to)) = (rects.get(needed.as_str()), rects.get(region.id.as_str())) {
+                        let line = [from.center(), to.center()];
+                        let stroke = Color32::from_rgba_unmultiplied(150, 168, 230, 110);
+                        ui.painter().extend(Shape::dotted_line(&line, stroke, 7.0, 1.2));
+                    }
+                }
+            }
+        }
+        let brain = Arc::clone(&self.brain);
+        let path = brain.path(events);
+        for (index, (from, to)) in path.iter().enumerate() {
+            let (Some(a), Some(b)) = (rects.get(from), rects.get(to)) else { continue };
+            let newest = index + 1 == path.len();
+            let curve = bend(a.center(), b.center());
+            let tone = if newest { color(Shown::Running) } else { Color32::from_rgb(70, 112, 150) };
+            ui.painter().add(Shape::line(curve.clone(), Stroke::new(if newest { 2.5 } else { 1.5 }, tone)));
+            arrow(ui, &curve, *b, tone);
+            let fresh = looks.get(to).and_then(|look| look.lit).is_some_and(|lit| now - lit < GLOW);
+            if newest && fresh && !self.reduced {
+                let spot = (time * 0.8).fract() as f32 * (curve.len() - 1) as f32;
+                ui.painter().circle_filled(curve[spot as usize], 4.0, Color32::WHITE);
+            }
+        }
+        let last = events.iter().rev().find(|event| event.state.is_run()).map(|event| event.region.as_str());
+        let next = looks.iter().find(|(_, look)| look.next).map(|(id, _)| *id);
+        if let (Some(from), Some(to)) = (last, next)
+            && from != to
+            && let (Some(a), Some(b)) = (rects.get(from), rects.get(to))
+        {
+            let curve = bend(a.center(), b.center());
+            ui.painter().extend(Shape::dashed_line(&curve, Stroke::new(1.5, NEXT), 6.0, 6.0));
+            arrow(ui, &curve, *b, NEXT);
+        }
+
+        let mut wake = Duration::from_secs(30);
+        for (id, _, _) in PLACES {
+            let (Some(look), Some(region)) = (looks.get(id), brain.region(id)) else { continue };
+            let glow = strength(look, now, time, self.reduced);
+            if look.shown == Shown::Running && !self.reduced || look.lit.is_some_and(|lit| now - lit < GLOW) {
+                wake = wake.min(Duration::from_millis(if self.reduced { 500 } else { 33 }));
+            }
+            let chosen = self.region.as_deref() == Some(id);
+            let spoken = format!(
+                "{id}, {} branch, {}, {}{}",
+                region.branch,
+                region.state,
+                look.shown.word(),
+                if look.next { ", next step" } else { "" }
+            );
+            let response = ui.interact(rects[id], egui::Id::unique(("region", id)), Sense::click());
+            response.widget_info(|| WidgetInfo::selected(Role::Button, true, chosen, &spoken));
+            draw_region(ui, rects[id], id, look, glow, outline(&response, chosen));
+            if response.on_hover_text(&spoken).clicked() {
+                self.region = if chosen { None } else { Some(id.to_owned()) };
+            }
+        }
+        ui.ctx().request_repaint_after(wake);
+    }
+}
+
+impl eframe::App for App {
+    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+        self.show(ui);
+    }
+}
+
+impl App {
+    pub fn show(&mut self, ui: &mut Ui) {
+        self.receive();
+        let found = self.selected().cloned();
+        let all = found.as_ref().map_or(&[][..], |found| &found.events);
+        self.keys(ui, all.len());
+        self.advance(ui, all.len());
+
+        let now = (self.clock)();
+        egui::Panel::top("top").show(ui, |ui| self.top(ui));
+        egui::Panel::bottom("replay").show(ui, |ui| self.replay(ui, all));
+        egui::Panel::left("tasks").resizable(true).default_size(235.0).show(ui, |ui| self.tasks(ui, now));
+
+        // A control above can change the task, so read it again before drawing anything about it.
+        let found = self.selected().cloned();
+        let events = found.as_ref().map_or(&[][..], |found| &found.events[..self.visible()]);
+        // Replay shows the moment of its last event, as it looked then.
+        let moment = if self.shown.is_some() { events.last().map_or(now, |event| event.at) } else { now };
+        // Drawing borrows the looks while it changes other settings, so hold the brain separately.
+        let brain = Arc::clone(&self.brain);
+        let mode = found.as_ref().map_or("Stable", |found| found.mode.as_str());
+        let looks = if found.is_some() { brain.look(mode, events, moment) } else { brain.idle() };
+        egui::Panel::right("details")
+            .resizable(true)
+            .default_size(265.0)
+            .show(ui, |ui| self.details(ui, &looks, found.as_deref()));
+        let frame = egui::Frame::new().fill(BACK).inner_margin(8.0);
+        egui::CentralPanel::default().frame(frame).show(ui, |ui| self.brain(ui, &looks, events, moment));
+    }
+}
+
+/// How brightly a region glows, from 0 to 1. Only a recorded run can make this more than 0.
+pub fn strength(look: &Look, now: i64, time: f64, reduced: bool) -> f32 {
+    let Some(lit) = look.lit else { return 0.0 };
+    match look.shown {
+        Shown::Running if reduced => 1.0,
+        Shown::Running => 0.75 + 0.25 * (time * 4.0).sin() as f32,
+        Shown::Done | Shown::Failed => {
+            let left = (1.0 - (now - lit).max(0) as f32 / GLOW as f32).max(0.0);
+            if reduced && left > 0.0 { 1.0 } else { left }
+        }
+        // A skipped, blocked, stopped or unbuilt region is not active, even if it ran before.
+        _ => 0.0,
+    }
+}
+
+fn outline(response: &Response, chosen: bool) -> Stroke {
+    if response.has_focus() {
+        Stroke::new(2.5, Color32::WHITE)
+    } else if response.hovered() || chosen {
+        Stroke::new(1.5, TEXT)
+    } else {
+        Stroke::NONE
+    }
+}
+
+fn short(id: &str) -> &str {
+    id.get(..6).unwrap_or(id)
+}
+
+fn ago(ms: i64) -> String {
+    match ms.max(0) / 1000 {
+        0..=4 => "just now".into(),
+        s @ 5..=59 => format!("{s}s ago"),
+        s @ 60..=3599 => format!("{}m ago", s / 60),
+        s @ 3600..=86_399 => format!("{}h ago", s / 3600),
+        s => format!("{}d ago", s / 86_400),
+    }
+}
+
+/// Curve a connection so that links between the same two regions stay apart in each direction.
+fn bend(from: Pos2, to: Pos2) -> Vec<Pos2> {
+    let side = (to - from).rot90() * 0.16;
+    let points = [from, from + (to - from) * 0.3 + side, from + (to - from) * 0.7 + side, to];
+    let curve = CubicBezierShape::from_points_stroke(points, false, Color32::TRANSPARENT, Stroke::NONE);
+    (0..=32).map(|step| curve.sample(step as f32 / 32.0)).collect()
+}
+
+/// Draw an arrowhead where a curve reaches a card.
+fn arrow(ui: &Ui, curve: &[Pos2], card: Rect, tone: Color32) {
+    let Some(end) = curve.iter().position(|point| card.contains(*point)).filter(|end| *end > 0) else { return };
+    let way = (curve[end] - curve[end - 1]).normalized();
+    let (tip, side) = (curve[end - 1] + way * 4.0, way.rot90() * 4.5);
+    ui.painter().add(Shape::convex_polygon(vec![tip, tip - way * 9.0 + side, tip - way * 9.0 - side], tone, Stroke::NONE));
+}
+
+/// Draw a different shape for each state, so color is never the only difference.
+pub fn mark(painter: &egui::Painter, center: Pos2, r: f32, shown: Shown, tone: Color32) {
+    let line = Stroke::new((r * 0.38).max(1.4), tone);
+    let at = |x: f32, y: f32| center + vec2(x, y) * r;
+    match shown {
+        Shown::Running => drop(painter.add(Shape::convex_polygon(
+            vec![at(-0.7, -1.0), at(1.0, 0.0), at(-0.7, 1.0)],
+            tone,
+            Stroke::NONE,
+        ))),
+        Shown::Done => drop(painter.add(Shape::line(vec![at(-0.9, 0.0), at(-0.25, 0.75), at(1.0, -0.75)], line))),
+        Shown::Failed => {
+            painter.line_segment([at(-0.8, -0.8), at(0.8, 0.8)], line);
+            painter.line_segment([at(-0.8, 0.8), at(0.8, -0.8)], line);
+        }
+        Shown::Skipped => {
+            painter.add(Shape::line(vec![at(-0.9, -0.8), at(-0.1, 0.0), at(-0.9, 0.8)], line));
+            painter.add(Shape::line(vec![at(0.1, -0.8), at(0.9, 0.0), at(0.1, 0.8)], line));
+        }
+        Shown::Blocked => drop(painter.rect_filled(Rect::from_center_size(center, Vec2::splat(r * 1.6)), 1.0, tone)),
+        Shown::Unknown => {
+            let font = FontId::proportional(r * 2.6);
+            painter.text(center, Align2::CENTER_CENTER, "?", font, tone);
+        }
+        Shown::Planned => drop(painter.add(Shape::closed_line(
+            vec![at(0.0, -1.0), at(1.0, 0.0), at(0.0, 1.0), at(-1.0, 0.0)],
+            Stroke::new(1.5, tone),
+        ))),
+        Shown::Idle => drop(painter.circle_filled(center, r * 0.4, tone)),
+        Shown::Proposed => {
+            let ring: Vec<Pos2> = (0..=16).map(|n| center + Vec2::angled(n as f32 * std::f32::consts::FRAC_PI_8) * r * 0.85).collect();
+            painter.extend(Shape::dashed_line(&ring, Stroke::new(1.2, tone), 2.0, 2.0));
+        }
+    }
+}
+
+fn draw_region(ui: &Ui, rect: Rect, id: &str, look: &Look, glow: f32, focus: Stroke) {
+    let painter = ui.painter();
+    let tone = color(look.shown);
+    if glow > 0.0 {
+        // A wide faint light and a narrow bright one blend into a smooth glow.
+        for (grow, light) in [(0.55, 0.45), (0.18, 0.55)] {
+            let grow = rect.height() * grow;
+            let round = CornerRadius::same((8.0 + grow).min(255.0) as u8);
+            let light = tone.gamma_multiply(light * glow);
+            painter.add(RectShape::filled(rect.expand(grow), round, light).with_blur_width(grow * 2.0));
+        }
+    }
+    let unbuilt = look.shown == Shown::Proposed;
+    let fill = if unbuilt { Color32::from_rgb(16, 20, 30) } else { CARD };
+    painter.rect_filled(rect, 8.0, fill);
+    match look.shown {
+        Shown::Planned | Shown::Proposed => {
+            let edge = [rect.left_top(), rect.right_top(), rect.right_bottom(), rect.left_bottom(), rect.left_top()];
+            let (dash, gap) = if unbuilt { (1.5, 4.0) } else { (6.0, 4.0) };
+            painter.extend(Shape::dashed_line(&edge, Stroke::new(1.2, tone), dash, gap));
+        }
+        Shown::Idle => drop(painter.rect_stroke(rect, 8.0, Stroke::new(1.0, tone.gamma_multiply(0.6)), StrokeKind::Inside)),
+        _ => drop(painter.rect_stroke(rect, 8.0, Stroke::new(1.0 + glow, tone), StrokeKind::Inside)),
+    }
+    if focus != Stroke::NONE {
+        painter.rect_stroke(rect.expand(3.0), 10.0, focus, StrokeKind::Outside);
+    }
+    let painter = painter.with_clip_rect(rect.intersect(ui.clip_rect()));
+    let unit = rect.height();
+    mark(&painter, rect.left_center() + vec2(unit * 0.3, 0.0), unit * 0.14, look.shown, tone);
+    let left = rect.left_center() + vec2(unit * 0.56, 0.0);
+    let name = if unbuilt { SOFT } else { TEXT };
+    // Shrink a long name until all of it fits.
+    let room = rect.right() - left.x - unit * 0.08;
+    let wide = painter.layout_no_wrap(id.to_owned(), FontId::proportional(unit * 0.31), name).size().x;
+    let font = FontId::proportional(unit * 0.31 * (room / wide).min(1.0));
+    painter.text(left - vec2(0.0, unit * 0.02), Align2::LEFT_BOTTOM, id, font, name);
+    let below = left + vec2(0.0, unit * 0.04);
+    painter.text(below, Align2::LEFT_TOP, look.shown.word(), FontId::proportional(unit * 0.25), tone);
+    if look.next {
+        let badge = Rect::from_center_size(rect.right_top(), vec2(unit * 0.95, unit * 0.4));
+        ui.painter().rect_filled(badge, 4.0, NEXT);
+        let font = FontId::proportional(unit * 0.26);
+        ui.painter().text(badge.center(), Align2::CENTER_CENTER, "NEXT", font, BACK);
+    }
+}
+
+/// Round off a closed outline by passing a smooth curve through every point.
+fn smooth(points: &[(f32, f32)], at: &impl Fn(f32, f32) -> Pos2) -> Vec<Pos2> {
+    let count = points.len();
+    let mut found = Vec::with_capacity(count * 8);
+    for index in 0..count {
+        let p = |offset: usize| {
+            let (x, y) = points[(index + count + offset - 1) % count];
+            vec2(x, y)
+        };
+        for step in 0..8 {
+            let t = step as f32 / 8.0;
+            let (t2, t3) = (t * t, t * t * t);
+            let spot = (p(1) * 2.0
+                + (p(2) - p(0)) * t
+                + (p(0) * 2.0 - p(1) * 5.0 + p(2) * 4.0 - p(3)) * t2
+                + (p(1) * 3.0 - p(0) - p(2) * 3.0 + p(3)) * t3)
+                * 0.5;
+            found.push(at(spot.x, spot.y));
+        }
+    }
+    found
+}
+
+fn middle(points: &[Pos2]) -> Pos2 {
+    let total = points.iter().fold(Vec2::ZERO, |sum, point| sum + point.to_vec2());
+    (total / points.len() as f32).to_pos2()
+}
+
+fn fill(ui: &Ui, edge: &[Pos2], center: Color32, rim: Color32) {
+    let mut mesh = Mesh::default();
+    mesh.colored_vertex(middle(edge), center);
+    for point in edge {
+        mesh.colored_vertex(*point, rim);
+    }
+    let count = edge.len() as u32;
+    for index in 0..count {
+        mesh.add_triangle(0, index + 1, (index + 1) % count + 1);
+    }
+    ui.painter().add(Shape::mesh(mesh));
+}
+
+/// Draw the brain's outline and folds. These are only decoration, so they never change.
+fn draw_brain(ui: &Ui, at: &impl Fn(f32, f32) -> Pos2, scale: f32) {
+    let rim = Stroke::new(2.0, Color32::from_rgb(78, 92, 128));
+    let fold = Stroke::new(1.3, Color32::from_rgba_unmultiplied(92, 110, 152, 60));
+    let (deep, edge) = (Color32::from_rgb(30, 37, 56), Color32::from_rgb(17, 22, 34));
+    for points in [&STEM[..], &CEREBELLUM[..], &CEREBRUM[..]] {
+        let outline = smooth(points, at);
+        fill(ui, &outline, deep, edge);
+        ui.painter().add(Shape::closed_line(outline, rim));
+    }
+    let outline = smooth(&CEREBRUM, at);
+    let center = middle(&outline);
+    for ring in 1..=5 {
+        let inward = 1.0 - ring as f32 * 0.155;
+        let wave = |(index, point): (usize, &Pos2)| {
+            let turn = index as f32 / outline.len() as f32 * std::f32::consts::TAU;
+            let ripple = (turn * (19.0 - ring as f32 * 2.0) + ring as f32).sin() * 0.032;
+            center + (*point - center) * (inward + ripple)
+        };
+        ui.painter().add(Shape::closed_line(outline.iter().enumerate().map(wave).collect(), fold));
+    }
+    // The long groove above the temporal lobe.
+    let groove = [at(0.235, 0.565), at(0.360, 0.420), at(0.500, 0.455), at(0.670, 0.400)];
+    let tone = Color32::from_rgba_unmultiplied(92, 110, 152, 130);
+    ui.painter().add(CubicBezierShape::from_points_stroke(
+        groove,
+        false,
+        Color32::TRANSPARENT,
+        Stroke::new(scale * 0.004, tone),
+    ));
+    // The cerebellum has finer, flatter folds.
+    for row in 0..7 {
+        let y = 0.635 + row as f32 * 0.033;
+        let inset = ((y - 0.725) / 0.15).powi(2) * 0.13;
+        let line = [
+            at(0.640 + inset, y),
+            at(0.740, y - 0.012),
+            at(0.880, y - 0.012),
+            at(0.990 - inset, y),
+        ];
+        ui.painter().add(CubicBezierShape::from_points_stroke(line, false, Color32::TRANSPARENT, fold));
+    }
+}

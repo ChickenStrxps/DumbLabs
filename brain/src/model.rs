@@ -1,0 +1,285 @@
+//! The regions, their real states, and what one task's events say about them.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use serde_json::Value;
+
+use crate::store::{Event, Instance, State};
+
+/// A run with no end for this long may have been stopped, so its result is unknown.
+pub const UNKNOWN_AFTER: i64 = 10 * 60 * 1000;
+
+#[derive(Clone, Debug)]
+pub struct Region {
+    pub id: String,
+    pub branch: String,
+    pub objective: String,
+    /// The state claimed in the registry, or the one Odyssey worked out from it.
+    pub state: String,
+    /// Regions that must be built first. This says nothing about what a task used.
+    pub requires: Vec<String>,
+}
+
+impl Region {
+    pub fn is_built(&self) -> bool {
+        !matches!(self.state.as_str(), "Proposed" | "Blocked")
+    }
+}
+
+/// Where each roadmap state came from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Proof {
+    /// Odyssey compared each claim with the files in this checkout.
+    Checked(String),
+    /// These are only the registry's claims.
+    Claimed,
+}
+
+#[derive(Clone)]
+pub struct Step {
+    pub id: String,
+    pub region: String,
+    pub when: String,
+    actions: Vec<String>,
+    modes: Vec<String>,
+    handle: bool,
+}
+
+#[derive(Clone)]
+pub struct Brain {
+    pub regions: Vec<Region>,
+    pub steps: Vec<Step>,
+    pub proof: Proof,
+}
+
+impl Default for Brain {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Brain {
+    /// Load the regions and steps saved in this app.
+    pub fn new() -> Self {
+        let registry: Value = serde_json::from_str(include_str!("../../docs/ascension/registry.json"))
+            .expect("the registry is valid JSON");
+        let circuit: Value =
+            serde_json::from_str(include_str!("../circuit.json")).expect("the circuit is valid JSON");
+        let regions = list(&registry["regions"]).iter().map(|found| Region {
+            id: string(&found["id"]),
+            branch: string(&found["branch"]),
+            objective: string(&found["objective"]),
+            state: string(&found["state"]),
+            requires: strings(&found["requires"]),
+        });
+        let steps = list(&circuit["steps"]).iter().map(|found| Step {
+            id: string(&found["id"]),
+            region: string(&found["region"]),
+            when: string(&found["when"]),
+            actions: strings(&found["actions"]),
+            modes: strings(&found["modes"]),
+            handle: found["handle"] == true,
+        });
+        Self { regions: regions.collect(), steps: steps.collect(), proof: Proof::Claimed }
+    }
+
+    pub fn region(&self, id: &str) -> Option<&Region> {
+        self.regions.iter().find(|region| region.id == id)
+    }
+
+    /// Use the states from Odyssey's roadmap. Keep the claimed states if it covers different regions.
+    pub fn apply(&mut self, roadmap: &Value) -> bool {
+        let states: BTreeMap<String, String> =
+            list(&roadmap["items"]).iter().map(|item| (string(&item["id"]), string(&item["state"]))).collect();
+        let complete = self.regions.iter().all(|region| states.get(&region.id).is_some_and(|state| !state.is_empty()));
+        if roadmap["contract"] != "odyssey.roadmap/v2" || !complete {
+            return false;
+        }
+        for region in &mut self.regions {
+            region.state.clone_from(&states[&region.id]);
+        }
+        let commit = string(&roadmap["source_commit"]);
+        self.proof = Proof::Checked(commit.chars().take(7).collect());
+        true
+    }
+
+    /// Work out which steps are settled and which are waiting. This must match `plan()` in pulse.py.
+    pub fn plan(&self, mode: &str, events: &[Event]) -> Vec<(&Step, Option<State>)> {
+        let in_mode = |step: &&Step| step.modes.is_empty() || step.modes.iter().any(|found| found == mode);
+        self.steps
+            .iter()
+            .filter(in_mode)
+            .map(|step| {
+                let mut settled = None;
+                for event in events {
+                    if event.step.as_ref() == Some(&step.id) {
+                        settled = settled.or(Some(event.state));
+                    } else if event.region == step.region
+                        && event.state == State::Done
+                        && event.action.as_ref().is_some_and(|action| step.actions.contains(action))
+                        && !(step.handle && event.handles.is_empty())
+                    {
+                        settled = Some(State::Done);
+                    }
+                }
+                (step, settled)
+            })
+            .collect()
+    }
+
+    /// Describe every region at one moment in a task.
+    pub fn look(&self, mode: &str, events: &[Event], now: i64) -> BTreeMap<&str, Look> {
+        let plan = self.plan(mode, events);
+        let next = plan.iter().find(|(_, settled)| settled.is_none()).map(|(step, _)| step.region.as_str());
+        self.regions
+            .iter()
+            .map(|region| {
+                let last = events.iter().rev().find(|event| event.region == region.id);
+                let waiting = plan.iter().any(|(step, settled)| settled.is_none() && step.region == region.id);
+                let shown = match last {
+                    // Nothing may make an unbuilt region look active, not even a recorded event.
+                    _ if !region.is_built() => Shown::Proposed,
+                    Some(event) => match event.state {
+                        State::Working if now - event.at > UNKNOWN_AFTER => Shown::Unknown,
+                        State::Working => Shown::Running,
+                        State::Done => Shown::Done,
+                        State::Failed => Shown::Failed,
+                        State::Skipped => Shown::Skipped,
+                        State::Blocked => Shown::Blocked,
+                    },
+                    None if waiting => Shown::Planned,
+                    None => Shown::Idle,
+                };
+                let lit = last.filter(|event| region.is_built() && event.state.is_run()).map(|event| event.at);
+                (region.id.as_str(), Look { shown, lit, next: region.is_built() && next == Some(region.id.as_str()) })
+            })
+            .collect()
+    }
+
+    /// Describe every region when no task is chosen.
+    pub fn idle(&self) -> BTreeMap<&str, Look> {
+        let shown = |region: &Region| if region.is_built() { Shown::Idle } else { Shown::Proposed };
+        let look = |region| Look { shown: shown(region), lit: None, next: false };
+        self.regions.iter().map(|region| (region.id.as_str(), look(region))).collect()
+    }
+
+    /// The order in which a task really ran its regions. Skips and blocks are not runs.
+    pub fn path<'a>(&self, events: &'a [Event]) -> Vec<(&'a str, &'a str)> {
+        let built = |event: &&Event| self.region(&event.region).is_some_and(Region::is_built);
+        let mut ran: Vec<&str> =
+            events.iter().filter(|event| event.state.is_run()).filter(built).map(|event| event.region.as_str()).collect();
+        ran.dedup();
+        ran.windows(2).map(|pair| (pair[0], pair[1])).collect()
+    }
+}
+
+/// How a region looks. Each has its own shape and word as well as its own color.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Shown {
+    Running,
+    Done,
+    Failed,
+    Skipped,
+    Blocked,
+    Unknown,
+    Planned,
+    Idle,
+    Proposed,
+}
+
+impl Shown {
+    pub const ALL: [Self; 9] = [
+        Self::Running,
+        Self::Done,
+        Self::Failed,
+        Self::Skipped,
+        Self::Blocked,
+        Self::Unknown,
+        Self::Planned,
+        Self::Idle,
+        Self::Proposed,
+    ];
+
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Running => "running",
+            Self::Done => "done",
+            Self::Failed => "failed",
+            Self::Skipped => "skipped",
+            Self::Blocked => "blocked",
+            Self::Unknown => "no end recorded",
+            Self::Planned => "planned",
+            Self::Idle => "not used",
+            Self::Proposed => "not built",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Look {
+    pub shown: Shown,
+    /// When this region last really ran. Only this can make it glow.
+    pub lit: Option<i64>,
+    /// This region has the task's next step.
+    pub next: bool,
+}
+
+/// List instances with each child under its parent. Return each one with its depth.
+pub fn family<'a>(all: &[&'a Instance]) -> Vec<(&'a Instance, usize)> {
+    fn add<'a>(all: &[&'a Instance], one: &'a Instance, depth: usize, found: &mut Vec<(&'a Instance, usize)>) {
+        // A record cannot hold its own hash, so real links never loop. This still limits damaged data.
+        if depth > 8 || found.iter().any(|(known, _)| known.id == one.id && known.source == one.source) {
+            return;
+        }
+        found.push((one, depth));
+        for child in all.iter().filter(|child| child.source == one.source && child.parent.as_ref() == Some(&one.id)) {
+            add(all, child, depth + 1, found);
+        }
+    }
+    let mut found = Vec::with_capacity(all.len());
+    for one in all {
+        let has_parent = |parent: &String| all.iter().any(|other| other.source == one.source && other.id == *parent);
+        if !one.parent.as_ref().is_some_and(has_parent) {
+            add(all, one, 0, &mut found);
+        }
+    }
+    found
+}
+
+/// Find the DumbLabs checkout that holds this app, from where it was started.
+pub fn checkout() -> Option<PathBuf> {
+    let places = [std::env::current_dir().ok(), std::env::current_exe().ok()];
+    let is_checkout =
+        |folder: &&Path| folder.join("odyssey.py").is_file() && folder.join("docs/ascension/registry.json").is_file();
+    places.iter().flatten().find_map(|place| place.ancestors().find(is_checkout).map(Path::to_path_buf))
+}
+
+/// Ask Odyssey for the real roadmap states. This never records activity or opens a window.
+pub fn roadmap(checkout: &Path) -> Option<Value> {
+    let mut command = Command::new(if cfg!(windows) { "python" } else { "python3" });
+    command.args(["-B", "odyssey.py", "roadmap"]).current_dir(checkout).env("DARVIS_BRAIN", "off");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let output = command.stdin(std::process::Stdio::null()).output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    serde_json::from_slice(&output.stdout).ok()
+}
+
+fn list(value: &Value) -> &[Value] {
+    value.as_array().map_or(&[], Vec::as_slice)
+}
+
+fn string(value: &Value) -> String {
+    value.as_str().unwrap_or_default().to_owned()
+}
+
+fn strings(value: &Value) -> Vec<String> {
+    list(value).iter().map(string).collect()
+}
