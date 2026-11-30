@@ -1,0 +1,59 @@
+name: DARVIS activity
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [lab/brain-github-proof]
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DARVIS_BRAIN: ${{ runner.temp }}/darvis-activity
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Run DARVIS tools
+        run: |
+          python -B odyssey.py init --repo . --objective "Check the hosted repository catalog"
+          python -B cortex.py --db "$RUNNER_TEMP/ci-cortex.sqlite" find "repository catalog"
+          python -B kosmos.py . --db "$RUNNER_TEMP/ci-cortex.sqlite"
+          python -B eidos.py readme --check
+      - name: Export and check activity
+        run: |
+          mkdir "$RUNNER_TEMP/darvis-export"
+          python -B - <<'PY'
+          import json
+          import os
+          from contextlib import closing
+          from pathlib import Path
+          import sqlite3
+
+          source = Path(os.environ["DARVIS_BRAIN"]) / "brain.sqlite"
+          output = Path(os.environ["RUNNER_TEMP"]) / "darvis-export" / "brain.sqlite"
+          with closing(sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+              db.execute("VACUUM INTO ?", (str(output),))
+          with closing(sqlite3.connect(output)) as db:
+              db.execute("UPDATE instances SET session = NULL")
+              db.commit()
+              db.execute("VACUUM")
+              events = db.execute("SELECT a.payload FROM signals s JOIN artifacts a ON a.handle = s.event")
+              completed = {json.loads(payload)["kind"] for payload, in events}
+              expected = {"Odyssey.done", "Cortex.done", "Kosmos.done", "Eidos.done"}
+              if not expected <= completed:
+                  raise SystemExit("Missing recorded completions: " + ", ".join(sorted(expected - completed)))
+              print("Recorded completions: " + ", ".join(sorted(expected)))
+          PY
+          DARVIS_BRAIN="$RUNNER_TEMP/darvis-export" python -B pulse.py check
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: darvis-brain-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/darvis-export/brain.sqlite
+          if-no-files-found: error
+          retention-days: 14
