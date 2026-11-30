@@ -6,15 +6,6 @@ from statistics import median
 LEVELS = ("conventional", "project", "domain", "ecosystem")
 
 
-def calibration_sample(records, limit=32):
-    """Bound exploratory calibration. Acceptance still uses the full workload."""
-    if type(limit) is not int or limit < 2:
-        raise ValueError("Expected a calibration limit of at least two")
-    if len(records) <= limit:
-        return list(records)
-    return [records[i * (len(records)-1) // (limit-1)] for i in range(limit)]
-
-
 def select_strategy(observations, features, candidates, project, level):
     """Rank comparable observations. Unknown workloads retain the control order.
 

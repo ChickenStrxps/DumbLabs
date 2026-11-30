@@ -285,6 +285,11 @@ def main():
     page = commands.add_parser("catalog-page")
     page.add_argument("catalog")
     page.add_argument("offset", type=int)
+    finding = commands.add_parser("finding")
+    finding.add_argument("handle")
+    source = commands.add_parser("source-evidence")
+    source.add_argument("handle")
+    source.add_argument("tree")
     note = commands.add_parser("feedback")
     note.add_argument("campaign")
     note.add_argument("category", choices=("scope","resource","method","organization","presentation"))
@@ -309,6 +314,18 @@ def main():
             return dict(campaign=prepare(db,a.repo,a.project,a.domain,a.path,a.queries,a.limit,a.seconds,a.level,a.ref))
         if a.command == "feedback":
             return feedback(db,a.campaign,a.category,a.statement)
+        if a.command == "finding":
+            card = cortex.read(db, a.handle)
+            if card["contract"] != cortex.CONTRACT:
+                raise ValueError("Expected a Cortex finding")
+            return dict(handle=a.handle, project=card["project"], claim=card["claim"], status=card["status"],
+                        superseded_by=card["replaced_by"])
+        if a.command == "source-evidence":
+            record = synapse.artifact(db, a.handle, a.tree)
+            if record["contract"] != synapse.CONTRACT or "lines" not in record:
+                raise ValueError("Expected checked line evidence")
+            return dict(handle=a.handle, tree=a.tree, blob=record["blob"], matches=len(record["lines"]),
+                        first_lines=record["lines"][:16])
         if a.command == "catalog-page":
             data = get(db, a.catalog)
             if data.get("contract") != "kosmos/v1" or a.offset < 0:

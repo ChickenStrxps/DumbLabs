@@ -25,6 +25,29 @@ export function catalogReader({python, db, views}) {
     }};
 }
 
+export function evidenceProviders({python, db, findings=[], evidence={}}) {
+  const digest = /^[a-f0-9]{64}$/;
+  if (!Array.isArray(findings) || findings.some(id=>!digest.test(id))
+      || Object.entries(evidence).some(([id,tree])=>!digest.test(id) || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(tree))) {
+    throw new Error('Expected immutable publication handles and Git trees');
+  }
+  const providers = [];
+  function register(project, name, ids, description, args) {
+    if (!ids.length) return;
+    const grants = new Set(ids);
+    providers.push({project,tools:[{name,description,
+      inputSchema:{type:'object',properties:{handle:{type:'string',enum:ids}},required:['handle'],additionalProperties:false},
+      run({handle},{signal}) {
+        if (!grants.has(handle)) throw new Error('Resource is unpublished');
+        return read(python,db,args(handle),signal);
+      }}]});
+  }
+  register('cortex','finding',findings,'Read a published finding and its correction status.',id=>['finding',id]);
+  register('synapse','evidence',Object.keys(evidence),'Check published line evidence at its pinned Git tree.',
+    id=>['source-evidence',id,evidence[id]]);
+  return providers;
+}
+
 // One provider per publication. The embedding host grants its readers the same
 // set of campaign IDs. Distinct scopes require separate hosts or publications.
 export function sisyphusProvider({ python, db, campaigns }) {
