@@ -38,7 +38,7 @@ class TimedResearchTest(unittest.TestCase):
             self.assertFalse(output.exists())
             compile_archive(db, BytesIO(source), output)
             with self.assertRaises(FileExistsError):
-                compile_archive(db, BytesIO(b''), output)
+                compile_archive(db, BytesIO(b"invalid"), output)
             with ZipFile(output) as archive:
                 self.assertEqual(archive.read("queries.jsonl"), source)
                 catalog = json.loads(archive.read("catalog.json"))

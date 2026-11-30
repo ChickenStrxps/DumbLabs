@@ -14,6 +14,8 @@ import cortex
 
 
 def compile_archive(db, source, output):
+    if os.path.lexists(output):
+        raise FileExistsError(output)
     postings = defaultdict(list)
     catalog = []
     for handle, brief, saved, tokens in cortex.documents(db):
