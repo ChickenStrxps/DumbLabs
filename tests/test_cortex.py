@@ -43,6 +43,15 @@ class CortexTest(unittest.TestCase):
         self.assertEqual([h["handle"] for h in cortex.find(self.db, "pdf")["hits"]], [new])
         self.assertEqual(cortex.read(self.db, old)["replaced_by"], new)
 
+    def test_a_replacement_keeps_the_old_search_words(self):
+        first = cortex.save(self.db, finding(tags=["brief", "handoff"]))["handle"]
+        second = cortex.save(self.db, finding(claim="Proof rejected", tags=["axiom"], supersedes=[first]))["handle"]
+        third = finding(claim="Units were at fault", supersedes=[second])
+        saved = cortex.save(self.db, third)
+        self.assertEqual([h["handle"] for h in cortex.find(self.db, "brief handoff")["hits"]], [saved["handle"]])
+        self.assertEqual(cortex.read(self.db, saved["handle"])["tags"], ["axiom", "brief", "handoff"])
+        self.assertEqual(cortex.save(self.db, third), {"handle": saved["handle"], "saved": False})
+
     def test_failed_searches_stay_listed_until_a_finding_answers_them(self):
         for query in ("wheel arches", "Arches wheel"):
             self.assertEqual(cortex.find(self.db, query)["hits"], [])

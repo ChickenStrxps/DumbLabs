@@ -69,9 +69,16 @@ def check(finding):
 def save(db, finding):
     check(finding)
     with synapse.transaction(db):
+        tags = list(finding.get("tags", []))
         for old in finding.get("supersedes", []):
-            if not db.execute("SELECT 1 FROM findings WHERE handle=?", (old,)).fetchone():
+            row = db.execute("SELECT payload FROM artifacts JOIN findings USING (handle) WHERE handle=?", (old,)).fetchone()
+            if not row:
                 raise ValueError("Unknown finding in supersedes")
+            # Keep the old tags so searches that found the old finding still work.
+            tags += [tag for tag in json.loads(row[0]).get("tags", []) if tag not in tags]
+        if tags:
+            finding = {**finding, "tags": tags}
+            check(finding)
         handle = synapse.put(db, {**finding, "contract": CONTRACT})
         new = db.execute("INSERT OR IGNORE INTO findings VALUES (?,?,NULL)", (handle, time.time())).rowcount
         for old in finding.get("supersedes", []):

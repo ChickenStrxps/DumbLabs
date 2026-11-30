@@ -59,7 +59,8 @@ python -B cortex.py misses
   needs evidence. Cortex does not check that evidence, so check it before you
   rely on a finding. Never save secrets or personal details.
 - Findings do not expire when a source changes. To correct one, save a new
-  finding and list the old handle in `supersedes`.
+  finding and list the old handle in `supersedes`. The new finding keeps the old
+  one's tags, so searches for those tags still find it.
 - Say findings are saved only after `read` returns them. Child agents report
   findings to their lead, who saves them.
 - `misses` lists searches that still find nothing. Either save the missing
