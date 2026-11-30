@@ -121,12 +121,18 @@ def search(db, query, limit=10):
     successors = {h: successor for h, _, _, successor in rows if successor}
     for ancestor, payload, _, successor in rows:
         if successor:
+            path = [ancestor]
             while successor in successors:
+                path.append(successor)
                 successor = successors[successor]
+            for visited in path:
+                successors[visited] = successor
             inherited.setdefault(successor, set()).update(json.loads(payload).get("tags", []))
     for handle, payload, saved, replaced in rows:
+        if replaced:
+            continue
         card = json.loads(payload)
-        if replaced or card.get("contract") not in (CONTRACT, "evolution/v1"):
+        if card.get("contract") not in (CONTRACT, "evolution/v1"):
             continue
         if card["contract"] == CONTRACT:
             text = " ".join([card["project"], card["claim"], card.get("next", ""), *card.get("tags", []), *inherited.get(handle, ())])
