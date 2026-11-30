@@ -1,0 +1,13 @@
+{
+  "summary": "DumbLabs tests how coding agents can share evidence, reuse investigations and evaluate improvements.",
+  "systems": [
+    ["Cortex","Implemented","Stores findings, evidence and correction history.","cortex.py"],
+    ["Synapse","Implemented","Shares exact-text lookups bound to a Git tree.","synapse.py"],
+    ["Axiom","Implemented","Records exact-text claims for rechecking.","axiom.py"],
+    ["Chimera","Prototype","Scores model trials.","chimera.py"],
+    ["Evolution","Implemented","Evaluates measured changes on incident and holdout cases.","evolve.py"],
+    ["Kosmos","Prototype","Groups Git resources and Cortex findings in versioned catalogs.","docs/kosmos.md"],
+    ["Eidos","Prototype","Selects catalog views, remembers explicit preferences and compiles this overview.","docs/eidos.md"]
+  ],
+  "links": "See the [operating guide](DARVIS.md), [research findings](docs/research.md), [benchmark receipt](previews/workflow-replay-receipt.json) and [capability manifest](docs/capabilities.json)."
+}

@@ -20,3 +20,5 @@ decision in Cortex. Later catalogs for that project use the preference and
 cite its handle. Supply --previous HANDLE to compare resource additions,
 removals and changes. Compare snapshots from the same repository and scope.
 Run on a commit event or an explicit refresh; there is no polling process.
+
+An independent synthetic check found 11 errors in 20 cases at 530db33 and zero at 4bc61b5. See the [Evolution trial](classification-trial.json) for the incident and two final holdouts. Production accuracy remains unknown.

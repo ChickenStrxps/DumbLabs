@@ -1,10 +1,10 @@
-# DumbLabs
+# Earlier DumbLabs experiments
 
 DumbLabs tests ideas for making coding agents do less repeated work. Its first experiment asks whether two agents searching the same file for the same thing can safely share an answer.
 
 ## Roadmap
 
-DumbLabs has five systems that share evidence about the same task and source version. The first working pieces run locally. The next milestone is for two fresh Labs threads to use the same tool and share its answer through DumbMCP.
+The initial research plan described five systems that share evidence about the same task and source version. The first working pieces run locally. The next milestone is for two fresh Labs threads to use the same tool and share its answer through DumbMCP.
 
 ```mermaid
 flowchart TD

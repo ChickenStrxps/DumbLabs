@@ -1,0 +1,34 @@
+{
+    "metric":  "Binary classification error",
+    "evaluator":  "Independent Terra evaluator, fixed labels",
+    "trials":  [
+                   {
+                       "case":  "docs/test_plan.md",
+                       "candidate":  0,
+                       "correct":  true,
+                       "baseline":  1,
+                       "kind":  "incident"
+                   },
+                   {
+                       "case":  "benchmarks/guide.rst",
+                       "candidate":  0,
+                       "correct":  true,
+                       "baseline":  0,
+                       "kind":  "holdout"
+                   },
+                   {
+                       "case":  "docs/receipt_instructions.md",
+                       "candidate":  0,
+                       "correct":  true,
+                       "baseline":  1,
+                       "kind":  "holdout"
+                   }
+               ],
+    "change":  "Prioritize document and asset types while preserving benchmark collection membership",
+    "target":  "Kosmos path classification",
+    "mode":  "regevolve",
+    "tree":  "864044093405243290fa41a06a5057a7ce8873ee",
+    "parents":  [
+
+                ]
+}

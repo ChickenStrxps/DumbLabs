@@ -18,3 +18,5 @@ jobs:
           persist-credentials: false
       - run: python -m unittest discover -s tests -v
 
+      - run: python eidos.py readme --check
+      - run: python kosmos.py . --db kosmos-ci.sqlite
