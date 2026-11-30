@@ -187,6 +187,27 @@ fn only_a_recent_run_glows() {
 }
 
 #[test]
+fn every_task_is_listed_however_long_its_line() {
+    // Each time a thread changes project, its new task is a child of the last one.
+    let (lab, ids) = Lab::demo();
+    let first = read(&lab, &ids[0]);
+    let make = |id: usize, parent: Option<usize>| Instance {
+        id: id.to_string(),
+        parent: parent.map(|parent| parent.to_string()),
+        ..first.clone()
+    };
+    let line: Vec<Instance> = (0..40).map(|id| make(id, id.checked_sub(1))).collect();
+    let rows: Vec<(String, usize)> =
+        family(&line.iter().rev().collect::<Vec<_>>()).iter().map(|(one, depth)| (one.id.clone(), *depth)).collect();
+    assert_eq!(rows, (0..40).map(|id| (id.to_string(), id)).collect::<Vec<_>>());
+    // Damaged data could hold a loop. It must end, and every task must still be listed once.
+    let ring = [make(1, Some(2)), make(2, Some(1)), make(3, Some(3)), make(4, None)];
+    let mut found: Vec<&str> = family(&ring.iter().collect::<Vec<_>>()).iter().map(|(one, _)| one.id.as_str()).collect();
+    found.sort_unstable();
+    assert_eq!(found, ["1", "2", "3", "4"]);
+}
+
+#[test]
 fn children_are_listed_under_their_parents() {
     let (lab, ids) = Lab::demo();
     let report = lab.report();

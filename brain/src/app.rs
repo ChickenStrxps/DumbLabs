@@ -680,15 +680,17 @@ fn draw_region(ui: &Ui, rect: Rect, id: &str, look: &Look, glow: f32, focus: Str
     mark(&painter, rect.left_center() + vec2(unit * 0.3, 0.0), unit * 0.14, look.shown, tone);
     let left = rect.left_center() + vec2(unit * 0.56, 0.0);
     let name = if unbuilt { SOFT } else { TEXT };
-    // Shrink a long name until all of it fits.
     let room = rect.right() - left.x - unit * 0.08;
-    let wide = painter.layout_no_wrap(id.to_owned(), FontId::proportional(unit * 0.31), name).size().x;
-    let font = FontId::proportional(unit * 0.31 * (room / wide).min(1.0));
-    painter.text(left - vec2(0.0, unit * 0.02), Align2::LEFT_BOTTOM, id, font, name);
-    let below = left + vec2(0.0, unit * 0.04);
-    painter.text(below, Align2::LEFT_TOP, look.shown.word(), FontId::proportional(unit * 0.25), tone);
+    // Shrink long text until all of it fits.
+    let fit = |text: &str, size: f32| {
+        let wide = painter.layout_no_wrap(text.to_owned(), FontId::proportional(size), name).size().x;
+        FontId::proportional(size * (room / wide).min(1.0))
+    };
+    painter.text(left - vec2(0.0, unit * 0.02), Align2::LEFT_BOTTOM, id, fit(id, unit * 0.31), name);
+    let (below, word) = (left + vec2(0.0, unit * 0.04), look.shown.word());
+    painter.text(below, Align2::LEFT_TOP, word, fit(word, unit * 0.25), tone);
     if look.next {
-        let badge = Rect::from_center_size(rect.right_top(), vec2(unit * 0.95, unit * 0.4));
+        let badge = Rect::from_center_size(rect.right_top() - vec2(unit * 0.45, 0.0), vec2(unit * 0.95, unit * 0.4));
         ui.painter().rect_filled(badge, 4.0, NEXT);
         let font = FontId::proportional(unit * 0.26);
         ui.painter().text(badge.center(), Align2::CENTER_CENTER, "NEXT", font, BACK);

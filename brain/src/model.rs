@@ -1,6 +1,6 @@
 //! The regions, their real states, and what one task's events say about them.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -136,7 +136,7 @@ impl Brain {
         self.regions
             .iter()
             .map(|region| {
-                let last = events.iter().rev().find(|event| event.region == region.id);
+                let last = events.iter().rev().find(|event| region.is_built() && event.region == region.id);
                 let waiting = plan.iter().any(|(step, settled)| settled.is_none() && step.region == region.id);
                 let shown = match last {
                     // Nothing may make an unbuilt region look active, not even a recorded event.
@@ -152,7 +152,7 @@ impl Brain {
                     None if waiting => Shown::Planned,
                     None => Shown::Idle,
                 };
-                let lit = last.filter(|event| region.is_built() && event.state.is_run()).map(|event| event.at);
+                let lit = last.filter(|event| event.state.is_run()).map(|event| event.at);
                 (region.id.as_str(), Look { shown, lit, next: region.is_built() && next == Some(region.id.as_str()) })
             })
             .collect()
@@ -228,21 +228,25 @@ pub struct Look {
 
 /// List instances with each child under its parent. Return each one with its depth.
 pub fn family<'a>(all: &[&'a Instance]) -> Vec<(&'a Instance, usize)> {
-    fn add<'a>(all: &[&'a Instance], one: &'a Instance, depth: usize, found: &mut Vec<(&'a Instance, usize)>) {
-        // A record cannot hold its own hash, so real links never loop. This still limits damaged data.
-        if depth > 8 || found.iter().any(|(known, _)| known.id == one.id && known.source == one.source) {
-            return;
-        }
-        found.push((one, depth));
-        for child in all.iter().filter(|child| child.source == one.source && child.parent.as_ref() == Some(&one.id)) {
-            add(all, child, depth + 1, found);
+    let places: HashMap<_, usize> = all.iter().enumerate().map(|(n, one)| ((&one.source, one.id.as_str()), n)).collect();
+    let mut children = vec![Vec::new(); all.len()];
+    let mut first = Vec::new();
+    for (n, one) in all.iter().enumerate() {
+        match one.parent.as_ref().and_then(|parent| places.get(&(&one.source, parent.as_str()))) {
+            Some(&parent) => children[parent].push(n),
+            None => first.push(n),
         }
     }
+    let mut listed = vec![false; all.len()];
     let mut found = Vec::with_capacity(all.len());
-    for one in all {
-        let has_parent = |parent: &String| all.iter().any(|other| other.source == one.source && other.id == *parent);
-        if !one.parent.as_ref().is_some_and(has_parent) {
-            add(all, one, 0, &mut found);
+    // A record cannot hold its own hash, so real links never loop. The second pass lists any damaged ones that do.
+    for start in first.into_iter().chain(0..all.len()) {
+        let mut waiting = vec![(start, 0)];
+        while let Some((n, depth)) = waiting.pop() {
+            if !std::mem::replace(&mut listed[n], true) {
+                found.push((all[n], depth));
+                waiting.extend(children[n].iter().rev().map(|child| (*child, depth + 1)));
+            }
         }
     }
     found

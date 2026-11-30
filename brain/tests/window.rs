@@ -4,7 +4,9 @@
 
 mod common;
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
+use std::time::Instant;
 
 use common::{Lab, checkout};
 use darvis_brain::app::{App, Feed, mark};
@@ -318,6 +320,31 @@ fn problems_are_explained_in_the_window() {
     window.click(&broken.unwrap());
     assert!(window.says("This history does not match its saved end"));
     window.frame("12-damaged");
+}
+
+/// Measure the time for one frame, without drawing its pixels:
+/// cargo test --release --test window -- --ignored --nocapture
+#[test]
+#[ignore = "this only prints times"]
+fn frame_times_with_large_histories() {
+    let (lab, _) = Lab::demo();
+    let report = lab.report();
+    let (_, clock) = clock!(LARGE, newest(&report) + 700);
+    for (tasks, events) in [(3, 12), (10_000, 12), (3, 100_000), (10_000, 100_000)] {
+        let mut large = report.clone();
+        let first = large.instances[0].clone();
+        Arc::make_mut(&mut large.instances[0]).events = first.events.iter().cloned().cycle().take(events).collect();
+        while large.instances.len() < tasks {
+            let mut copy = first.as_ref().clone();
+            copy.id = format!("{:064x}", large.instances.len());
+            copy.parent = Some(large.instances[large.instances.len() / 2].id.clone());
+            large.instances.push(Arc::new(copy));
+        }
+        let mut window = Window::new(large, clock, false);
+        let start = Instant::now();
+        window.harness.run_steps(10);
+        println!("{tasks} tasks, {events} events: {:.1} ms a frame", start.elapsed().as_secs_f64() * 100.0);
+    }
 }
 
 #[test]
