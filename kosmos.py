@@ -14,11 +14,13 @@ KINDS = set("repository file documentation finding thread task configuration too
 
 def classify(path):
     p = PurePosixPath(path.lower())
+    if "benchmarks" in p.parts[:-1]:
+        return "benchmark"
     if p.suffix in {".md", ".rst"}:
         return "documentation"
     if p.suffix in {".svg", ".png", ".gif"}:
         return "asset"
-    if p.name.startswith(("bench_", "benchmark")) or "benchmarks" in p.parts:
+    if p.name.startswith(("bench_", "benchmark")):
         return "benchmark"
     if "tests" in p.parts or p.name.startswith("test_"):
         return "test"
