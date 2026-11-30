@@ -9,6 +9,7 @@ import json
 import subprocess
 import sys
 
+import pulse
 import synapse
 
 
@@ -68,6 +69,7 @@ def main():
     sleep = commands.add_parser("review", help="Review checkpoint JSON lines from stdin")
     sleep.add_argument("--hours", type=int, choices=range(5, 9), default=8)
     args = parser.parse_args()
+    pulse.start("Axiom", args.command, args.repo)
     now = datetime.now(timezone.utc)
     if args.command == "checkpoint":
         result = checkpoint(args.repo, args.objective, args.path, args.literal, args.expected, now)
@@ -79,7 +81,9 @@ def main():
     else:
         result = review(args.repo, sys.stdin, now, args.hours)
     print(json.dumps(result, sort_keys=True))
+    # A review passes only if it checked something and nothing needs attention.
+    return args.command != "review" or bool(result) and not any(r["needs_review"] for r in result.values())
 
 
 if __name__ == "__main__":
-    main()
+    pulse.call(main, worked=bool)

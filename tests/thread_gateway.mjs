@@ -24,7 +24,8 @@ const temp = await mkdtemp(join(tmpdir(), 'thread-gateway-'));
 const db = join(temp, 'cortex.sqlite');
 const open = new Set();
 const save = finding => JSON.parse(execFileSync(python, ['-B', 'cortex.py', '--db', db, 'save'],
-  { cwd: root, input: JSON.stringify({ status: 'observed', evidence: ['fixture'], ...finding }) })).handle;
+  { cwd: root, env: { ...process.env, DARVIS_BRAIN: 'off' }, stdio: 'pipe',
+    input: JSON.stringify({ status: 'observed', evidence: ['fixture'], ...finding }) })).handle;
 const content = async () => createHash('sha256').update(await readFile(db)).digest('hex');
 
 async function connect(home = root, projects = 'Alpha,Beta') {

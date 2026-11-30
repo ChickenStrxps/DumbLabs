@@ -15,6 +15,7 @@ import re
 import secrets
 import sys
 
+import pulse
 import synapse
 
 CONTRACT = "metron/v1"
@@ -215,6 +216,7 @@ def main():
     judging.add_argument("private")
     judging.add_argument("record")
     args = parser.parse_args()
+    pulse.start("Metron", args.action)
     if args.action == "freeze":
         return freeze(load(args.draft), args.private, args.workspace)
     return judge(load(args.private), load(args.record))
@@ -222,7 +224,7 @@ def main():
 
 if __name__ == "__main__":
     try:
-        print(json.dumps(main(), allow_nan=False))
+        print(json.dumps(pulse.call(main), allow_nan=False))
     except (ValueError, OSError) as error:
         sys.exit(str(error))
     except (KeyError, TypeError, AttributeError) as error:

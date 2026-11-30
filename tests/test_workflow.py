@@ -2,6 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 import json
+import os
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -14,6 +15,7 @@ import evolution
 import synapse
 from policy.workflow_replay import evaluate, replay
 
+os.environ["DARVIS_BRAIN"] = "off"  # Keep test runs out of real activity.
 ROOT = Path(__file__).resolve().parents[1]
 
 

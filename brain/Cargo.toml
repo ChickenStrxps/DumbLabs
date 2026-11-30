@@ -1,0 +1,18 @@
+[package]
+name = "darvis-brain"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+[dependencies]
+eframe = { version = "=0.37.0", default-features = false, features = ["accesskit", "default_fonts", "glow"] }
+rusqlite = { version = "=0.40.2", features = ["bundled"] }
+serde_json = "=1.0.154"
+sha2 = "0.10"
+
+[dev-dependencies]
+egui_kittest = { version = "=0.37.0", features = ["wgpu", "snapshot"] }
+
+[profile.release]
+strip = true

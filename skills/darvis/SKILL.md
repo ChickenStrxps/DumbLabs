@@ -1,12 +1,13 @@
 ---
 name: darvis
-description: Run a thread under DARVIS, the user's rules and local DumbLabs tools. Use for questions about DARVIS or DumbLabs (Cortex, Synapse, Axiom, Chimera, Evolution), for "DARVIS, enter Stable/Labs/Council/Audit mode", and for optimization, hill-climb or experimental threads.
+description: Run a request through the connected DARVIS regions. Always use this skill, and not hill-climb, when a request names DARVIS, including "darvis hillclimb". Also use it for questions about DARVIS, DumbLabs or any region (such as Cortex, Synapse, Axiom, Chimera or Evolution), for "DARVIS, enter Stable/Labs/Council/Audit mode", and for threads the user calls optimization or experimental.
 ---
 
 # DARVIS
 
 `DARVIS.md` is the source of truth for what works, modes, tool commands and
-limits. This file only locates it. Where they differ, `DARVIS.md` wins.
+limits. This file locates it and shows how to move a task through the regions.
+Where they differ, `DARVIS.md` wins.
 
 ## Locate the checkout
 
@@ -26,25 +27,62 @@ or recreate it.
    leaving Stable mode.
 2. Claim or call only what its table lists as working. If a command disagrees
    with the table, trust the command.
-3. Stable is the default mode. A mode never expands the task or grants
-   permission.
-4. Run its tools from the checkout you located. Checkouts can differ, so name
-   the one you used.
+3. Stable is the default mode. A request to hill climb, optimize or experiment
+   uses Labs. A mode never expands the task or grants permission.
+4. Run every tool, including Cortex, from the checkout you located. Other
+   checkouts may not record activity. Name the one you used.
 
 Asked whether you have DARVIS, answer yes, then say which parts work today and
 which do not.
 
-## Start a task record
+## Move through the regions
 
-If the located checkout contains `odyssey.py`, run this there:
+If the checkout has `pulse.py`, the regions are connected. Each task is one
+instance, and each tool's handoff names the next region.
 
-```sh
-python -B odyssey.py init --repo PATH --objective "TEXT" --mode Labs
-```
+1. **Start an instance for every new request**, including a later request in the
+   same thread. A short question about the current task stays in its instance.
 
-Omit `--mode` for Stable. Check `python -B odyssey.py init --help` before the
-first use. If the file is absent, say this checkout does not provide it; do not
-substitute the copy from another checkout without telling the user.
+   ```sh
+   python -B odyssey.py init --repo PATH --objective "TEXT" --mode Labs
+   ```
+
+   Omit `--mode` for Stable. The result has the `instance` and the `next` step.
+2. **Handle the next step when it fits the work.** Read its `when`:
+   - If it applies, replace the capital words in `command` and run it.
+   - If it does not apply, skip it. If something prevents it, block it.
+
+   ```sh
+   python -B pulse.py skip STEP[,STEP] --why not-needed
+   python -B pulse.py block STEP[,STEP] --why unavailable
+   ```
+
+   Never run a tool only to light up its region. You can skip several steps in
+   one call, but read each `when` first: `python -B pulse.py next`. That command
+   also shows the settled steps and the handles to pass on.
+3. **Follow each handoff.** After a tool runs, stderr has a line that starts with
+   `DARVIS {`. It has the instance, the handles found so far and the `next`
+   step. Do not hide stderr. A failed run does not settle a step.
+4. **Do the work between steps.** Some steps can only run after a change is
+   measured or committed. Keep them waiting until then. Keep their evidence
+   separate: a step settling does not prove that the work is right.
+5. **Finish with nothing waiting.** Save findings last. Before the final answer,
+   run `python -B pulse.py next`. `next` must be null. Then say which regions ran
+   and which were skipped or blocked.
+
+**Choosing an instance.** The tools find it from the client's thread ID. If each
+command starts a new instance, the client does not share its ID. Set
+`DARVIS_INSTANCE` to the `instance` from `init` in every command. Give a child
+agent your `instance`. It starts its own with `--parent INSTANCE`, then sets
+`DARVIS_INSTANCE` to its own in every command.
+
+**Hill climbing.** Run the loop here in Labs mode: measure a baseline, change one
+thing, then check it on unseen cases. Keep only measured gains. Do not load the
+`hill-climb` skill or write `.hillclimb.md`. Save rejected ideas in Cortex.
+
+If the checkout has no `pulse.py`, its regions are not connected. Say so. If it
+has `odyssey.py`, still start a task record with the command above. Do not use
+another checkout's copy without telling the user.
 
 ## What loading this means
 

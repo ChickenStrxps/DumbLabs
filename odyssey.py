@@ -10,6 +10,7 @@ import subprocess
 import sys
 
 import cortex
+import pulse
 import synapse
 
 ROOT = Path(__file__).resolve().parent
@@ -158,11 +159,14 @@ def initialize(repo, objective, mode, database):
     if database.is_file():
         with sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True) as db:
             if cortex.words(objective) - cortex.FILLER:
-                found = [r["handle"] for r in cortex.search(db, objective, limit=3)]
+                def search():
+                    pulse.start("Cortex", "search")
+                    return {"hits": cortex.search(db, objective, limit=3)}
+                found = [r["handle"] for r in pulse.call(search)["hits"]]
             memory = "searched"
     capabilities = json.loads((ROOT / "docs/capabilities.json").read_text(encoding="utf8"))
     regions = [item[0] for item in capabilities["systems"]]
-    return {"contract": "darvis.task/v1", "project": project.name, "subject_commit": commit,
+    return {"contract": "darvis.task/v2", "project": project.name, "subject_commit": commit,
             "tracked_changes": dirty, "objective": objective, "mode": mode,
             "tool_checkout": git(ROOT, "rev-parse", "HEAD").decode().strip(),
             "distribution": "source checkout", "capability_index": regions,
@@ -215,13 +219,17 @@ def main():
     init.add_argument("--objective", required=True)
     init.add_argument("--mode", choices=["Stable", "Labs", "Council", "Audit"], default="Stable")
     init.add_argument("--db", type=Path, default=cortex.DEFAULT_DB)
+    init.add_argument("--parent", help="The instance that delegated this task")
     plan = commands.add_parser("roadmap")
     plan.add_argument("--region")
     plan.add_argument("--html", action="store_true")
     args = parser.parse_args()
     if args.action == "init":
+        known = pulse.start("Odyssey", "init", args.repo, mode=args.mode, parent=args.parent)
         result = initialize(args.repo, args.objective, args.mode, args.db)
+        result.update(instance=known and known["instance"], next=known and known["next"])
     else:
+        pulse.start("Odyssey", "roadmap")
         result = roadmap()
         if args.region:
             result["items"] = [r for r in result["items"] if r["id"].casefold() == args.region.casefold()]
@@ -235,7 +243,7 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
+        pulse.call(main)
     except (ValueError, sqlite3.Error, OSError, subprocess.SubprocessError) as exc:
         sys.exit(str(exc))
     except (KeyError, TypeError, AttributeError) as exc:

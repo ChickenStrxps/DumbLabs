@@ -1,0 +1,104 @@
+{
+  "contract": "darvis.circuit/v1",
+  "scripts": {
+    "Sisyphus": {"file": "campaign.py", "actions": ["prepare", "apply", "inspect", "view", "publish-view", "compare", "preview", "feedback", "finding", "source-evidence", "catalog-page"]},
+    "Homeostasis": {"file": "homeostasis.py", "actions": ["configure", "balance", "reserve", "run", "cancel", "status"]},
+    "Aisthesis": {"file": "aisthesis.py", "actions": ["grant", "revoke", "consume", "feed"]}
+  },
+  "steps": [
+    {
+      "id": "recall",
+      "always": true,
+      "region": "Cortex",
+      "actions": ["find", "read"],
+      "when": "Every task. Reuse earlier findings before doing new work.",
+      "command": "python -B cortex.py find WORDS"
+    },
+    {
+      "id": "map",
+      "region": "Kosmos",
+      "actions": ["catalog"],
+      "handle": true,
+      "when": "The task is in a Git project. The catalog shows what the project contains, and Eidos can display it later.",
+      "command": "python -B kosmos.py REPO --db \"{db}\""
+    },
+    {
+      "id": "pin",
+      "region": "Synapse",
+      "actions": ["claim", "deliver"],
+      "handle": true,
+      "when": "Your work relies on exact text in a committed file. Other workers can reuse the answer, and Axiom can check it later.",
+      "command": "python -B synapse.py --db \"{db}\" claim --worker NAME --repo REPO --path FILE --literal TEXT"
+    },
+    {
+      "id": "compare",
+      "region": "Metron",
+      "actions": ["judge"],
+      "when": "You are comparing models or routes and will recommend one.",
+      "command": "python -B metron.py freeze DRAFT PRIVATE --workspace FOLDER"
+    },
+    {
+      "id": "route",
+      "region": "Chimera",
+      "actions": ["score"],
+      "when": "You are trialing models on Chimera's issue triage cases.",
+      "command": "python -B chimera.py trial MODEL_A MODEL_B"
+    },
+    {
+      "id": "limit",
+      "region": "Homeostasis",
+      "actions": ["run"],
+      "modes": ["Labs"],
+      "when": "Campaigns must share a limit on how many file bytes they hash.",
+      "command": "python -B pulse.py run Homeostasis --db \"{db}\" configure PROJECT CAMPAIGN ECOSYSTEM_BYTES PROJECT_BYTES CAMPAIGN_BYTES"
+    },
+    {
+      "id": "climb",
+      "region": "Sisyphus",
+      "actions": ["apply"],
+      "modes": ["Labs"],
+      "when": "The goal is faster exact-token lookup in a committed file. Sisyphus does not support other goals yet.",
+      "command": "python -B pulse.py run Sisyphus --db \"{db}\" prepare REPO PROJECT DOMAIN PATH QUERIES"
+    },
+    {
+      "id": "observe",
+      "region": "Aisthesis",
+      "actions": ["consume"],
+      "modes": ["Labs"],
+      "when": "A Sisyphus campaign from this task changed state, and something must react to it.",
+      "command": "python -B pulse.py run Aisthesis --db \"{db}\" grant CONSUMER CAMPAIGN KIND"
+    },
+    {
+      "id": "check",
+      "region": "Axiom",
+      "actions": ["review"],
+      "when": "You committed a change, or your answer relies on committed text. Reuse the file and text from Synapse. This works in any Git project.",
+      "command": "python -B axiom.py --repo REPO checkpoint \"WHAT MUST STAY TRUE\" FILE TEXT LINES > CLAIMS, then python -B axiom.py --repo REPO review < CLAIMS"
+    },
+    {
+      "id": "evolve",
+      "region": "Evolution",
+      "actions": ["record"],
+      "modes": ["Labs"],
+      "handle": true,
+      "when": "Someone other than the author measured a change, including an unseen case.",
+      "command": "python -B evolve.py --db \"{cortex}\" < EXPERIMENT"
+    },
+    {
+      "id": "present",
+      "region": "Eidos",
+      "actions": ["view", "render", "readme"],
+      "when": "The user would benefit from seeing the project map, or DumbLabs capabilities changed.",
+      "command": "python -B eidos.py --db \"{db}\" view PROJECT explore {Kosmos}"
+    },
+    {
+      "id": "save",
+      "always": true,
+      "region": "Cortex",
+      "actions": ["save"],
+      "handle": true,
+      "when": "Every task, before the final answer. Save reusable findings, failures, rejected ideas and open questions, with evidence.",
+      "command": "python -B cortex.py save < FINDING, then python -B cortex.py read HANDLE"
+    }
+  ]
+}

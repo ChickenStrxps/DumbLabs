@@ -7,6 +7,7 @@ import sqlite3
 import subprocess
 
 import cortex
+import pulse
 import synapse
 
 KINDS = set("repository file documentation finding thread task configuration tool memory benchmark dependency research evidence test asset".split())
@@ -88,6 +89,7 @@ def main():
         p.error("--prefer requires --db, --project and a supported kind")
     if args.previous and not args.db:
         p.error("--previous requires --db")
+    pulse.start("Kosmos", "catalog", args.repo)
     tree, rows = snapshot(args.repo)
     if args.records:
         with open(args.records, encoding="utf8") as f:
@@ -127,9 +129,10 @@ def main():
                                          changed=sorted(k for k in before.keys() & after.keys()
                                                         if before[k] != after[k]))
             print(json.dumps(result))
+        return result
     else:
         print(json.dumps(dict(organize(rows), tree=tree)))
 
 
 if __name__ == "__main__":
-    main()
+    pulse.call(main)

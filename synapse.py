@@ -189,6 +189,8 @@ def main():
     read.add_argument("--handle", required=True)
     read.add_argument("--tree", required=True)
     args = parser.parse_args()
+    import pulse  # pulse imports this file.
+    pulse.start("Synapse", args.action, getattr(args, "repo", None))
     with closing(sqlite3.connect(args.db, timeout=15)) as db:
         initialize(db)
         if args.action == "claim":
@@ -200,7 +202,8 @@ def main():
 
 
 if __name__ == "__main__":
+    import pulse
     try:
-        print(canonical(main()))
+        print(canonical(pulse.call(main)))
     except (ValueError, OSError, sqlite3.Error, subprocess.SubprocessError) as error:
         raise SystemExit(str(error))

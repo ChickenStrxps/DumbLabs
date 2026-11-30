@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -7,6 +8,8 @@ import tempfile
 import unittest
 
 import axiom
+
+os.environ["DARVIS_BRAIN"] = "off"  # Keep test runs out of real activity.
 
 
 class SleepReplayTest(unittest.TestCase):

@@ -8,6 +8,8 @@ from unittest import mock
 
 import odyssey
 
+os.environ["DARVIS_BRAIN"] = "off"  # Keep test runs out of real activity.
+
 
 class OdysseyTests(unittest.TestCase):
     def setUp(self):

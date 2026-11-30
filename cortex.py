@@ -172,11 +172,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--db", type=Path, default=DEFAULT_DB, help="Default: %(default)s")
     sub = parser.add_subparsers(dest="action", required=True)
-    sub.add_parser("save", help="Save one finding from standard input")
+    sub.add_parser("save", help="Save one finding from standard input", description=__doc__,
+                   formatter_class=argparse.RawDescriptionHelpFormatter)
     sub.add_parser("find", help="Search current findings and experiments").add_argument("words", nargs="+")
     sub.add_parser("read", help="Show one full record").add_argument("handle")
     sub.add_parser("misses", help="List searches that still find nothing")
     args = parser.parse_args()
+    import pulse  # Agent threads load this file without pulse, so import it only for the command line.
+    pulse.start("Cortex", args.action)
     args.db.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(args.db, timeout=15)) as db:
         initialize(db)
@@ -190,7 +193,8 @@ def main():
 
 
 if __name__ == "__main__":
+    import pulse
     try:
-        print(synapse.canonical(main()))
+        print(synapse.canonical(pulse.call(main)))
     except (ValueError, OSError, sqlite3.Error) as error:
         raise SystemExit(str(error))

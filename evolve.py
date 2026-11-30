@@ -13,6 +13,7 @@ import re
 import sqlite3
 import sys
 
+import pulse
 import synapse
 
 
@@ -70,10 +71,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", required=True)
     args = parser.parse_args()
+    pulse.start("Evolution", "record")
     with closing(sqlite3.connect(args.db, timeout=15)) as db:
         synapse.initialize(db)
-        print(synapse.canonical(record(db, json.load(sys.stdin))))
+        result = record(db, json.load(sys.stdin))
+    print(synapse.canonical(result))
+    return result
 
 
 if __name__ == "__main__":
-    main()
+    pulse.call(main)

@@ -9,6 +9,7 @@ from typing import Literal, TypedDict
 
 import cortex
 import kosmos
+import pulse
 import synapse
 
 ROOT = Path(__file__).resolve().parent
@@ -136,6 +137,7 @@ def main():
             s.add_argument("statement", help="Explicit feedback, suitable for Cortex storage")
             s.add_argument("--prefer", choices=COMPONENTS)
     a = p.parse_args()
+    pulse.start("Eidos", "check" if a.cmd == "readme" and a.check else a.cmd)
     if a.cmd == "readme":
         path = ROOT/"README.md"
         if a.check:
@@ -174,4 +176,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    pulse.call(main)

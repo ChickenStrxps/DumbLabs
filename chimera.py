@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 import sys
 
+import pulse
+
 
 def findings(report):
     packets = []
@@ -62,13 +64,14 @@ def score(answer):
             for key, (_, action, target) in CASES.items()}
 
 
-if __name__ == "__main__":
+def main():
     commands = argparse.ArgumentParser(description=__doc__)
     sub = commands.add_subparsers(dest="command", required=True)
     sub.add_parser("prepare").add_argument("sleep_report", type=Path)
     sub.add_parser("trial").add_argument("routes", nargs="+")
     sub.add_parser("score")
     args = commands.parse_args()
+    pulse.start("Chimera", args.command)
     if args.command == "prepare":
         result = findings(json.loads(args.sleep_report.read_text()))
     elif args.command == "trial":
@@ -76,3 +79,7 @@ if __name__ == "__main__":
     else:
         result = score(json.load(sys.stdin))
     print(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    pulse.call(main)
