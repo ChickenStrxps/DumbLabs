@@ -14,3 +14,9 @@ retain a generic classification. No model route has qualified for ambiguity.
 The benchmark and evidence classifiers use path conventions. They do not certify
 the truth of a claim. Cross-repository dependency extraction and automatic event
 subscriptions remain future objectives.
+
+Pass --project NAME --prefer ID KIND with --db to record an explicit grouping
+decision in Cortex. Later catalogs for that project use the preference and
+cite its handle. Supply --previous HANDLE to compare resource additions,
+removals and changes. Compare snapshots from the same repository and scope.
+Run on a commit event or an explicit refresh; there is no polling process.

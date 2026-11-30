@@ -78,7 +78,14 @@ def main():
     p.add_argument("repo")
     p.add_argument("--records", help="Additional resource records as a JSON array")
     p.add_argument("--db", help="Also index Cortex findings and publish a Synapse snapshot handle")
+    p.add_argument("--project", help="Stable project scope for explicit organization preferences")
+    p.add_argument("--prefer", nargs=2, metavar=("ID", "KIND"), help="Record an explicit classification preference")
+    p.add_argument("--previous", help="Compare with this earlier catalog handle")
     args = p.parse_args()
+    if args.prefer and (not args.db or not args.project or args.prefer[1] not in KINDS):
+        p.error("--prefer requires --db, --project and a supported kind")
+    if args.previous and not args.db:
+        p.error("--previous requires --db")
     tree, rows = snapshot(args.repo)
     if args.records:
         with open(args.records, encoding="utf8") as f:
@@ -86,12 +93,38 @@ def main():
     if args.db:
         with sqlite3.connect(args.db) as db:
             cortex.initialize(db)
+            resources = organize(rows)["resources"]
+            scope = "kosmos-scope-" + synapse.digest(args.project)
+            if args.prefer:
+                key, kind = args.prefer
+                if key not in resources:
+                    p.error("Unknown resource ID")
+                tag = "kosmos-resource-" + synapse.digest([args.project, key])
+                prior = db.execute("SELECT handle FROM findings JOIN artifacts USING(handle) WHERE replaced_by IS NULL AND EXISTS (SELECT 1 FROM json_each(payload,'$.tags') WHERE value=?)", (tag,)).fetchall()
+                record = dict(project=args.project, claim=key, next=kind, status="observed",
+                              evidence=["Explicit classification preference"], tags=[scope, tag],
+                              supersedes=[h for h, in prior])
+                cortex.save(db, record)
             for (h,) in db.execute("SELECT handle FROM findings ORDER BY handle"):
                 item = cortex.read(db, h)
+                if args.project and not item["replaced_by"] and scope in item.get("tags", []):
+                    key = item["claim"]
+                    if key in resources and item.get("next") in KINDS:
+                        resources[key].update(kind=item["next"], reason="explicit preference " + h)
                 rows.append(dict(id="cortex:"+h, kind="finding", reason=item["status"],
                                  replaced_by=item["replaced_by"]))
             catalog = dict(organize(rows), tree=tree)
-            print(json.dumps(dict(handle=synapse.put(db, catalog), tree=tree)))
+            result = dict(handle=synapse.put(db, catalog), tree=tree)
+            if args.previous:
+                prior = cortex.read(db, args.previous)
+                if prior.get("contract") != "kosmos/v1":
+                    raise ValueError("Expected previous Kosmos catalog")
+                before, after = prior["resources"], catalog["resources"]
+                result["changes"] = dict(added=sorted(after.keys()-before.keys()),
+                                         removed=sorted(before.keys()-after.keys()),
+                                         changed=sorted(k for k in before.keys() & after.keys()
+                                                        if before[k] != after[k]))
+            print(json.dumps(result))
     else:
         print(json.dumps(dict(organize(rows), tree=tree)))
 
