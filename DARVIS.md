@@ -16,6 +16,7 @@ command and fix the table. Do not claim or call anything marked **Not yet**.
 | Part | Works today | Not yet |
 | --- | --- | --- |
 | **Cortex** (reuse past work) | On the desktop, saves findings with their evidence, finds them again and lists searches that found nothing | Saving without being told to, sharing with other machines, or rerunning past investigations, which is still an unpackaged prototype |
+| **Web references** | Compiles media links from selected search-result pages or saved HTML, with URL deduplication and source provenance | Running web searches itself, ranking visual relevance, or verifying the media behind a link |
 | **Synapse** (share evidence) | Exact-text lookups in one committed file, shared through a database file | Automatic sharing between threads, or general task routing |
 | **Axiom** (check claims) | Records exact-text claims about DumbLabs. The laptop rechecks recent ones after about 30 minutes without a user message. | Claims about other repositories, automatic recording, or enforced file, network and tool limits |
 | **Chimera** (choose models) | Scores small synthetic trials. On the laptop, it triages claims that fail or cannot be checked. | Choosing models for normal work, or writing to issues and PRs |
@@ -42,6 +43,19 @@ another mode name. A mode never expands the task or grants permission.
 
 Run these from the DumbLabs checkout with Python 3 and Git. On Windows, use
 `py -3` if `python` is missing. Each script also has `--help`.
+
+**Web references.** Use the agent's web search to find relevant pages. Put one
+JSON object with `url` and `query` on each line of a UTF-8 seed file.
+
+```sh
+python -B reference_compile.py seeds.jsonl references.json --match 'gallery/.*\.jpg'
+```
+
+Use a URL pattern specific to the asset set. To compile saved pages, add a
+`snapshot` filename to each row and pass `--snapshots DIRECTORY`. The catalog
+keeps each matching URL once and records the pages and queries that found it.
+The command reports failed pages and exits nonzero for partial or empty
+results. Inspect the media separately before citing it as visual evidence.
 
 **Cortex.** Search it before research, experiments, benchmarks or repeated
 troubleshooting. Before finishing any task, save reusable findings, rejected
