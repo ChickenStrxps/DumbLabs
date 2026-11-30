@@ -12,8 +12,6 @@ jobs:
   record:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    env:
-      DARVIS_BRAIN: ${{ runner.temp }}/darvis-activity
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -21,12 +19,14 @@ jobs:
           fetch-depth: 0
       - name: Run DARVIS tools
         run: |
+          export DARVIS_BRAIN="$RUNNER_TEMP/darvis-activity"
           python -B odyssey.py init --repo . --objective "Check the hosted repository catalog"
           python -B cortex.py --db "$RUNNER_TEMP/ci-cortex.sqlite" find "repository catalog"
           python -B kosmos.py . --db "$RUNNER_TEMP/ci-cortex.sqlite"
           python -B eidos.py readme --check
       - name: Export and check activity
         run: |
+          export DARVIS_BRAIN="$RUNNER_TEMP/darvis-activity"
           mkdir "$RUNNER_TEMP/darvis-export"
           python -B - <<'PY'
           import json
