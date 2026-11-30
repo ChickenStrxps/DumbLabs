@@ -216,6 +216,44 @@ fn replay_shows_each_moment_as_it_was() {
 }
 
 #[test]
+#[ignore = "requires BRAIN_GITHUB_RUN, gh authentication, and a hosted activity artifact"]
+fn replay_a_verified_github_run() {
+    use darvis_brain::github;
+    use darvis_brain::store::{Source, State};
+
+    let run = std::env::var("BRAIN_GITHUB_RUN").unwrap().parse().unwrap();
+    let report = github::load(run, &checkout()).unwrap();
+    assert!(report.messages.is_empty());
+    let instance = &report.instances[0];
+    assert_eq!(instance.source, Source::GitHub(run));
+    let expected = ["Odyssey", "Cortex", "Kosmos", "Eidos"];
+    let events = instance.events.clone();
+    for region in expected {
+        assert!(events.iter().any(|event| event.region == region && event.state == State::Done));
+    }
+
+    let (_, clock) = clock!(GITHUB, newest(&report) + 10_000);
+    let mut window = Window::new(report, clock, false);
+    window.feed.lock().unwrap().roadmap = roadmap(&checkout());
+    window.harness.run_steps(3);
+    assert!(window.says(&format!("GitHub run {run}")));
+    window.key(Key::Home);
+    assert_eq!(window.shown().1, 0);
+    let idle = window.frame("github-00");
+    for (index, event) in events.iter().enumerate() {
+        window.key(Key::ArrowRight);
+        let step = index + 1;
+        assert_eq!(window.shown().1, step);
+        if event.state == State::Working && expected.contains(&event.region.as_str()) {
+            assert!(window.labels().iter().any(|label| {
+                label.starts_with(&format!("{}, ", event.region)) && label.split(", ").nth(3) == Some("running")
+            }), "{} did not light up at event {step}", event.region);
+        }
+        assert_ne!(window.frame(&format!("github-{step:02}")), idle);
+    }
+}
+
+#[test]
 fn everything_works_from_the_keyboard() {
     let (lab, _) = Lab::demo();
     let report = lab.report();

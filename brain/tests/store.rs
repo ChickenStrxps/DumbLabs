@@ -21,6 +21,18 @@ fn pack(lab: &Lab) -> Vec<u8> {
 }
 
 #[test]
+fn a_numeric_filename_cannot_pass_as_github_activity() {
+    let (lab, _) = Lab::demo();
+    let home = lab.root.join("untrusted");
+    let github = home.join("github");
+    std::fs::create_dir_all(&github).unwrap();
+    std::fs::write(github.join("123.sqlite"), pack(&lab)).unwrap();
+    let mut library = darvis_brain::store::Library::new(home);
+    library.poll();
+    assert!(library.report().instances.is_empty());
+}
+
+#[test]
 fn each_real_task_stays_separate_and_reading_changes_nothing() {
     let (lab, ids) = Lab::demo();
     let before = std::fs::read(lab.database()).unwrap();

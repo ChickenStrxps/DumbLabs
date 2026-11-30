@@ -4,6 +4,7 @@ use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use darvis_brain::app::{App, Feed};
+use darvis_brain::github;
 use darvis_brain::model;
 use darvis_brain::store::{Library, Report, home};
 use eframe::egui;
@@ -35,13 +36,23 @@ fn reduced_motion() -> bool {
 }
 
 /// Read activity and the roadmap away from the window, so a slow disk never freezes it.
-fn watch(ctx: &egui::Context, feed: &Feed) {
+fn watch(ctx: &egui::Context, feed: &Feed, run: Option<u64>) {
     let (window, inbox) = (ctx.clone(), feed.clone());
     thread::spawn(move || {
         let send = |report: Report| {
             inbox.lock().unwrap_or_else(std::sync::PoisonError::into_inner).report = Some(report);
             window.request_repaint();
         };
+        if let Some(run) = run {
+            send(Report { messages: vec![format!("Verifying GitHub run {run}…")], ..Report::default() });
+            let report = model::checkout()
+                .ok_or_else(|| "Launch from the DumbLabs checkout to import GitHub activity.".to_owned())
+                .and_then(|checkout| github::load(run, &checkout));
+            return send(report.unwrap_or_else(|error| Report {
+                messages: vec![format!("GitHub run {run}: {error}")],
+                ..Report::default()
+            }));
+        }
         let Some(folder) = home(std::env::var("DARVIS_BRAIN").ok(), std::env::var("LOCALAPPDATA").ok()) else {
             let messages = vec!["Recording is off because DARVIS_BRAIN is set to off.".into()];
             return send(Report { instances: Vec::new(), messages });
@@ -67,17 +78,28 @@ fn watch(ctx: &egui::Context, feed: &Feed) {
 }
 
 fn main() -> eframe::Result {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    let run = match args.as_slice() {
+        [] => None,
+        [flag, id] if flag == "--github-run" => id.parse::<u64>().ok().filter(|&id| id != 0),
+        _ => None,
+    };
+    if !args.is_empty() && run.is_none() {
+        eprintln!("Usage: darvis-brain [--github-run RUN_ID]");
+        std::process::exit(2);
+    }
+    let title = run.map_or_else(|| "DARVIS brain".to_owned(), |run| format!("DARVIS brain · GitHub run {run}"));
     let viewport = egui::ViewportBuilder::default()
-        .with_title("DARVIS brain")
+        .with_title(title)
         .with_inner_size([1440.0, 900.0])
         .with_min_inner_size([900.0, 600.0]);
     let options = eframe::NativeOptions { viewport, ..Default::default() };
     eframe::run_native(
         "darvis-brain",
         options,
-        Box::new(|creation| {
+        Box::new(move |creation| {
             let feed = Feed::default();
-            watch(&creation.egui_ctx, &feed);
+            watch(&creation.egui_ctx, &feed, run);
             Ok(Box::new(App::new(&creation.egui_ctx, feed, reduced_motion(), now)))
         }),
     )

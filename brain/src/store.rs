@@ -3,8 +3,8 @@
 //! Everything in a database is untrusted, even a local one. An event counts only if its hash,
 //! place in the chain and fields all check out, so a damaged record can never light up a region.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::collections::{BTreeMap, HashSet};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -64,7 +64,7 @@ pub struct Event {
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Source {
     Local,
-    /// A GitHub Actions run, from a file named after its run number.
+    /// A GitHub Actions run fetched and verified by the importer.
     GitHub(u64),
 }
 
@@ -156,8 +156,23 @@ impl Store {
         self.bad.len()
     }
 
-    pub fn path(&self) -> &Path {
-        &self.path
+    /// Read a verified archive's SQLite image without creating any files.
+    pub(crate) fn hosted_report(run: u64, bytes: &[u8]) -> Result<Report, &'static str> {
+        let mut db = Connection::open_in_memory().map_err(|_| "Could not open SQLite.")?;
+        db.deserialize_read_exact(rusqlite::MAIN_DB, bytes, bytes.len(), true)
+            .map_err(|_| "The activity artifact is not a readable SQLite database.")?;
+        db.pragma_update(None, "trusted_schema", false).map_err(|_| "Could not disable SQLite schema trust.")?;
+        let mut store = Self::new(PathBuf::new(), Source::GitHub(run));
+        if !matches!(store.read_snapshot(&db), Ok(Status::Ready))
+            || store.crowded
+            || store.hidden() != 0
+            || store.instances.is_empty()
+            || store.instances.values().any(|i| i.broken.is_some() || i.partial || i.events.is_empty())
+        {
+            return Err("The GitHub activity database failed its record checks.");
+        }
+        store.status = Status::Ready;
+        Ok(store.report())
     }
 
     fn clear(&mut self) {
@@ -198,6 +213,10 @@ impl Store {
         db.busy_timeout(WAIT)?;
         // One transaction reads one moment, so an event being saved is seen whole or not at all.
         let db = db.unchecked_transaction()?;
+        self.read_snapshot(&db)
+    }
+
+    fn read_snapshot(&mut self, db: &Connection) -> rusqlite::Result<Status> {
         let version: i64 = db.pragma_query_value(None, "user_version", |row| row.get(0))?;
         if version == 0 {
             return Ok(Status::Empty);
@@ -208,7 +227,7 @@ impl Store {
         let last: i64 = db.query_row("SELECT COALESCE(MAX(seq), 0) FROM signals", [], |row| row.get(0))?;
         let count: i64 = db.query_row("SELECT COUNT(*) FROM instances", [], |row| row.get(0))?;
         let read = self.cursor.as_ref().map_or(0, |(seq, _)| *seq);
-        if !self.same(&db, count)? || last - read > self.limit {
+        if !self.same(db, count)? || last.saturating_sub(read) > self.limit {
             self.clear();
             self.start = last.saturating_sub(self.limit).max(0);
         } else if self.finished && read == last {
@@ -216,9 +235,9 @@ impl Store {
         }
         self.finished = false;
         self.crowded = count > MAX_INSTANCES;
-        self.read_instances(&db)?;
-        self.read_events(&db)?;
-        self.check_ends(&db)?;
+        self.read_instances(db)?;
+        self.read_events(db)?;
+        self.check_ends(db)?;
         self.finished = true;
         Ok(Status::Ready)
     }
@@ -342,6 +361,20 @@ impl Store {
         }
         Ok(())
     }
+
+    fn report(&self) -> Report {
+        let mut instances: Vec<_> = self.instances.values().cloned().collect();
+        // Newest first. The ID only breaks ties, so the order never jumps around.
+        instances.sort_by(|a, b| b.last().cmp(&a.last()).then_with(|| a.id.cmp(&b.id)));
+        let mut messages: Vec<_> = self.status.message().into_iter().collect();
+        if self.hidden() > 0 {
+            messages.push(format!(
+                "{} saved records failed their checks and are hidden. Run pulse.py check for details.",
+                self.hidden()
+            ));
+        }
+        Report { instances, messages }
+    }
 }
 
 /// Check one event against the history before it.
@@ -452,10 +485,9 @@ pub fn home(chosen: Option<String>, local: Option<String>) -> Option<PathBuf> {
     }
 }
 
-/// Every database in the activity folder, including imported GitHub runs.
+/// The local activity database, which may change while the window is open.
 pub struct Library {
-    home: PathBuf,
-    stores: Vec<Store>,
+    local: Store,
 }
 
 /// What the window shows.
@@ -467,55 +499,15 @@ pub struct Report {
 
 impl Library {
     pub fn new(home: PathBuf) -> Self {
-        let local = Store::new(home.join("brain.sqlite"), Source::Local);
-        Self { home, stores: vec![local] }
+        Self { local: Store::new(home.join("brain.sqlite"), Source::Local) }
     }
 
-    /// Read anything new from every database. Return a report if anything changed.
+    /// Return a report if local activity changed.
     pub fn poll(&mut self) -> Option<Report> {
-        let before = self.stores.len();
-        let runs = std::fs::read_dir(self.home.join("github")).into_iter().flatten().flatten();
-        let runs: HashMap<PathBuf, u64> = runs
-            .filter_map(|file| {
-                let path = file.path();
-                // The whole name must be a run number. Nothing adds these files yet, and a name alone proves nothing.
-                let run = path.file_name()?.to_str()?.strip_suffix(".sqlite")?.parse().ok()?;
-                Some((path, run))
-            })
-            .take(500)
-            .collect();
-        self.stores.retain(|store| store.source == Source::Local || runs.contains_key(store.path()));
-        let mut changed = before != self.stores.len();
-        for (path, run) in runs {
-            if !self.stores.iter().any(|store| store.path() == path) {
-                self.stores.push(Store::new(path, Source::GitHub(run)));
-            }
-        }
-        self.stores.sort_by(|a, b| a.source.cmp(&b.source));
-        for store in &mut self.stores {
-            changed |= store.poll();
-        }
-        changed.then(|| self.report())
+        self.local.poll().then(|| self.report())
     }
 
     pub fn report(&self) -> Report {
-        let mut report = Report::default();
-        for store in &self.stores {
-            report.instances.extend(store.instances.values().cloned());
-            let place = match store.source {
-                Source::Local => String::new(),
-                Source::GitHub(run) => format!("GitHub run {run}: "),
-            };
-            report.messages.extend(store.status.message().map(|message| place.clone() + &message));
-            if store.hidden() > 0 {
-                report.messages.push(format!(
-                    "{place}{} saved records failed their checks and are hidden. Run pulse.py check for details.",
-                    store.hidden()
-                ));
-            }
-        }
-        // Newest first. The ID only breaks ties, so the order never jumps around.
-        report.instances.sort_by(|a, b| b.last().cmp(&a.last()).then_with(|| a.id.cmp(&b.id)));
-        report
+        self.local.report()
     }
 }
