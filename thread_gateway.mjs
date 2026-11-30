@@ -138,6 +138,7 @@ async function close() {
 }
 process.stdin.once('end', close);
 process.stdin.once('close', close);
+process.stdout.on('error', close); // The client can stop reading without closing its end of stdin.
 for (const event of ['SIGTERM', 'SIGINT']) process.once(event, close);
 await server.connect(new StdioServerTransport());
 clearTimeout(deadline);

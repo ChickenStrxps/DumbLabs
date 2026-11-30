@@ -101,10 +101,15 @@ def freeze(draft, private, workspaces):
            for workspace in workspaces):
         raise ValueError("Keep the private contract outside every tested workspace")
     contract = seal(draft)
+    # Read it back the way judge will, so a bad contract fails before any paid run and leaves no file.
+    text = json.dumps(contract)
+    if not same(parse(text), contract):
+        raise ValueError("The contract would change when saved as JSON")
+    receipt = {"contract": CONTRACT, "commitment": commitment(contract),
+               "prompts": {name: prompt(contract, name) for name in contract["packets"]}}
     with private.open("x", encoding="utf8") as file:
-        json.dump(contract, file)
-    return {"contract": CONTRACT, "commitment": commitment(contract),
-            "prompts": {name: prompt(contract, name) for name in contract["packets"]}}
+        file.write(text)
+    return receipt
 
 
 def same(left, right):
@@ -201,8 +206,18 @@ def invalid(constant):
     raise ValueError(constant + " is not valid JSON")
 
 
+def finite(text):
+    # Python reads a number that is too large, such as 1e400, as infinity.
+    value = float(text)
+    return value if math.isfinite(value) else invalid(text)
+
+
+def parse(text):
+    return json.loads(text, object_pairs_hook=unique, parse_constant=invalid, parse_float=finite)
+
+
 def load(path):
-    return json.loads(Path(path).read_text(encoding="utf-8-sig"), object_pairs_hook=unique, parse_constant=invalid)
+    return parse(Path(path).read_text(encoding="utf-8-sig"))
 
 
 def main():

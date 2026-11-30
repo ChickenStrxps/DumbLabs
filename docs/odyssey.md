@@ -14,7 +14,7 @@ Each item claims one state. `state` is the result after these checks, and `reche
 | Claimed state | Evidence it needs |
 | --- | --- |
 | Proposed | None |
-| Experimental, Implemented | Every file in `paths` exists inside the repository and is written as a plain path, such as `docs/odyssey.md` |
+| Experimental, Implemented | Every file in `paths` is readable, inside the repository and not reached through a link. Each path is plain, such as `docs/odyssey.md`, and matches the name on disk exactly, including case |
 | Independently verified | `review` names the reviewer and the Git blob of every file they reviewed |
 | Integrated | A current review, committed files and a description in `integration` |
 | Released | Everything above, and the exact name of a commit tag in `release` that contains the same files |

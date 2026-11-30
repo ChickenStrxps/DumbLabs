@@ -34,7 +34,8 @@ def is_text(value):
 def is_inside(path):
     """Accept only a plain path inside the repository, written the way Git lists it."""
     parts = PurePosixPath(path).parts
-    return (path == "/".join(parts) and not {"", "..", "/"} & set(parts)
+    return (len(path) < 4096  # A longer path can fail the whole Git command.
+            and path == "/".join(parts) and not {"", "..", "/"} & set(parts)
             and ".git" not in [part.lower() for part in parts]  # Windows ignores case.
             and not any(c in "\\:*?\0" or "\ud800" <= c <= "\udfff" for c in path) and bool(parts))
 
@@ -49,10 +50,26 @@ def committed(repo, revision, paths):
             (item.split(b"\t", 1) for item in raw.split(b"\0") if item)}
 
 
+def is_exact(repo, path):
+    """Accept only a file whose real location is exactly this path, with no link on the way."""
+    # Windows opens one file under several names, such as BASE.py, base.py. and GIT~1/HEAD.
+    try:
+        real = os.path.realpath(os.path.join(repo, path), strict=True)
+        return real == os.path.join(os.path.realpath(repo, strict=True), *path.split("/")) and os.path.isfile(real)
+    except (OSError, ValueError):
+        return False
+
+
 def blobs(repo, paths):
     """Return the Git blob ID of each file as it is on disk."""
-    found = [p for p in sorted(paths) if is_inside(p) and (Path(repo) / p).is_file()]
-    return dict(zip(found, git(repo, "hash-object", "--", *found).decode().split())) if found else {}
+    found = [p for p in sorted(paths) if is_inside(p) and is_exact(repo, p)]
+    if not found:
+        return {}
+    try:
+        return dict(zip(found, git(repo, "hash-object", "--", *found).decode().split()))
+    except subprocess.CalledProcessError:
+        # One unreadable file fails the whole batch, so leave out only that file.
+        return {} if len(found) == 1 else {k: v for p in found for k, v in blobs(repo, [p]).items()}
 
 
 def tagged(repo, name):

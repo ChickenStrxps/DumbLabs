@@ -270,6 +270,12 @@ async function identity() {
   const edited = await status({ home });
   assert.deepEqual([edited.commit, edited.modified], [head, true]);
   assert.notEqual(edited.snapshot, clean.snapshot);
+
+  for (const name of sources) {
+    await copySources(home);
+    await appendFile(join(home, name), name.endsWith('.py') ? '\n# Edited\n' : '\n// Edited\n');
+    assert.equal((await status({ home })).modified, true, 'An edit went unnoticed: ' + name);
+  }
 }
 
 async function unknownIdentity() {
@@ -283,7 +289,12 @@ async function unknownIdentity() {
   git(untracked, 'init', '-q');
   git(untracked, 'commit', '-q', '--allow-empty', '-m', 'Empty');
   await copySources(untracked);
-  for (const home of [await copySources(join(outer, 'vendor')), tracked, untracked]) {
+  const partial = await repository('partial');
+  git(partial, 'rm', '-q', '--cached', 'synapse.py');
+  git(partial, 'commit', '-qm', 'Partial');
+  // Without the check for every file, this edit is found before the missing file is.
+  await appendFile(join(partial, 'thread_gateway.mjs'), '\n// Edited\n');
+  for (const home of [await copySources(join(outer, 'vendor')), tracked, untracked, partial]) {
     const { commit, modified } = await status({ home });
     assert.deepEqual([commit, modified], [null, null], home);
   }
@@ -380,6 +391,17 @@ async function exitsAfterFailure() {
   assert.deepEqual(codes, Array(10).fill(0));
 }
 
+async function closedOutput() {
+  const codes = [];
+  for (let i = 0; i < 5; i++) {
+    const bridge = await launch().start();
+    bridge.child.stdout.destroy();
+    bridge.send('tools/list', {});
+    codes.push((await within(bridge.exit, 5000)).code);
+  }
+  assert.deepEqual(codes, Array(5).fill(0));
+}
+
 try {
   await check('two fresh clients share a finding', sharing);
   await check('hidden findings leave no links or tags', hiddenLinks);
@@ -393,6 +415,7 @@ try {
   await check('a stuck startup stops', stuckStartup);
   await check('a thread outlasts the startup limit and exits cleanly', longThread);
   await check('ten exits after a failed read are clean', exitsAfterFailure);
+  await check('the bridge exits cleanly when its output closes', closedOutput);
   if (failures.length) process.exitCode = 1;
   console.log(failures.length ? failures.length + ' checks failed' : 'All checks passed');
 } finally {
