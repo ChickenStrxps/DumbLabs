@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { sisyphusProvider } from './sisyphus_provider.mjs';
+import { catalogReader, sisyphusProvider } from './sisyphus_provider.mjs';
 import { eidosProvider } from './eidos_provider.mjs';
 
 const [mode, configPath, ...rest] = process.argv.slice(2);
@@ -15,7 +15,11 @@ if (!token) throw new Error('Set SISYPHUS_READER_TOKEN in this process');
 if (mode === 'serve') {
   const { createGateway } = await import(pathToFileURL(join(config.dumbmcp,'src','gateway.mjs')));
   const providers = [sisyphusProvider(config)];
-  if (config.views) providers.push(eidosProvider(config.views));
+  if (config.views) {
+    const eidos = eidosProvider(config.views);
+    eidos.tools.push(catalogReader(config));
+    providers.push(eidos);
+  }
   const gateway = createGateway({providers, clients:[{ id:config.reader, token, projects:providers.map(p=>p.project) }]});
   const endpoint = await gateway.listen(config.port ?? 0);
   console.log(JSON.stringify({endpoint:endpoint+'/mcp'}));
@@ -32,8 +36,10 @@ if (mode === 'serve') {
     await client.connect(new StreamableHTTPClientTransport(endpoint,{requestInit:{headers:{authorization:'Bearer '+token},redirect:'error'}}));
     const tools = (await client.listTools()).tools.map(t=>t.name);
     const [action,campaign,other] = rest;
-    const name = action === 'view' ? 'eidos.view' : 'sisyphus.campaign';
-    const args = action === 'view' ? {name:campaign} : {action,campaign,...(other && {other})};
+    const name = {view:'eidos.view',catalog:'eidos.catalog'}[action] ?? 'sisyphus.campaign';
+    let args = {action,campaign,...(other && {other})};
+    if (action === 'view') args = {name:campaign};
+    if (action === 'catalog') args = {catalog:campaign,offset:Number(other ?? 0)};
     const reply = await client.callTool({name,arguments:args});
     if (reply.isError) throw new Error('Gateway rejected the requested action');
     console.log(JSON.stringify({tools,result:reply.structuredContent}));

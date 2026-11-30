@@ -3,6 +3,7 @@ import argparse
 from contextlib import closing
 import json
 from pathlib import Path
+import platform
 import secrets
 import sqlite3
 import subprocess
@@ -20,6 +21,12 @@ ACTIONS = ("start", "step", "checkpoint", "resume", "stop")
 ALLOWED = {"prepared": ("start", "stop"), "running": ("step", "checkpoint", "stop"),
            "paused": ("resume", "stop")}
 OBJECTIVE = "Minimize exact-token lookup time while preserving every matching line at the pinned tree."
+FRESH_SECONDS = 3600
+
+
+def timing_context():
+    return synapse.digest([platform.node(), sys.implementation.cache_tag, sys.version,
+                           platform.system(), platform.release(), platform.machine(), platform.processor()])
 
 
 def initialize(db):
@@ -28,6 +35,8 @@ def initialize(db):
         db.execute("CREATE TABLE IF NOT EXISTS campaigns(id TEXT PRIMARY KEY, repo TEXT, state TEXT, "
                    "head TEXT, results TEXT, elapsed REAL)")
         db.execute("CREATE TABLE IF NOT EXISTS lookup_cache(key TEXT PRIMARY KEY, receipt TEXT)")
+        db.execute("CREATE TABLE IF NOT EXISTS campaign_feedback(campaign TEXT, event TEXT, "
+                   "PRIMARY KEY(campaign,event))")
         db.execute("CREATE TABLE IF NOT EXISTS portfolio(scope TEXT, workload TEXT, strategy TEXT, "
                    "receipt TEXT, project TEXT, domain TEXT, PRIMARY KEY(scope,workload,strategy,project,domain))")
 
@@ -54,20 +63,33 @@ def prepare(db, repo, project, domain, path, queries, limit=3, seconds=10, level
         objective = synapse.put(db, dict(contract="sisyphus.objective/v1", text=OBJECTIVE,
                                           scope=wid, correctness=work["expected"], unit="ns"))
         scope = synapse.digest([lookup.ENGINE, traits])
-        prior = db.execute("SELECT receipt,project,domain FROM portfolio WHERE scope=? "
-                           "ORDER BY rowid DESC LIMIT 600", (scope,)).fetchall()
+        where = {"project":" AND project=?", "domain":" AND domain=?"}.get(level, "")
+        args = [scope] + ([project] if level=="project" else [domain] if level=="domain" else [])
+        prior = [] if level=="conventional" else db.execute(
+            "SELECT receipt,project,domain FROM portfolio WHERE scope=?" + where +
+            " ORDER BY rowid DESC LIMIT 600", args).fetchall()
         observations = []
+        risks = set()
+        knowledge = []
+        context = timing_context()
         for handle, origin, group in prior:
             trial = get(db, handle)
-            observations.append(dict(project=origin, domain=group, features=traits, strategy=trial["strategy"],
-                                     correct=trial["correct"], cost=trial["cost"]))
+            if trial.get("context") != context or not 0 <= time.time()-trial.get("measured", 0) <= FRESH_SECONDS:
+                continue
+            knowledge.append(handle)
+            if trial["contract"] == "sisyphus.failure/v1":
+                if trial["reason"] == "TimeoutExpired" and trial.get("allowance", 0) >= seconds:
+                    risks.add(trial["strategy"])
+            else:
+                observations.append(dict(project=origin, domain=group, features=traits, workload=trial["workload"],
+                                         strategy=trial["strategy"], correct=trial["correct"], cost=trial["cost"]))
         rank = sisyphus.select_strategy(observations, dict(domain=domain, traits=traits),
                                         lookup.STRATEGIES, project, level)
-        order = ["scan"] + [s for s in rank if s != "scan"]
+        order = ["scan"] + [s for s in rank if s != "scan" and s not in risks]
         plan = dict(contract="sisyphus.campaign/v1", nonce=secrets.token_hex(16), workload=wid,
                     objective=objective, project=project, domain=domain, traits=traits, scope=scope,
                     level=level, rank=rank, queue=order[:limit], seconds=seconds,
-                    knowledge=list(dict.fromkeys(h for h, _, _ in prior)), engine=lookup.ENGINE)
+                    knowledge=list(dict.fromkeys(knowledge)), skipped_timeouts=sorted(risks), engine=lookup.ENGINE)
         cid = synapse.put(db, plan)
         head = synapse.event(db, cid, "prepared", objective, None, [wid])
         db.execute("INSERT INTO campaigns VALUES (?,?,?,?,'[]',0)",
@@ -102,22 +124,27 @@ def step(db, cid, plan, info, strategy):
     if plan["engine"] != lookup.ENGINE:
         raise ValueError("Pinned candidate implementation differs")
     work = get(db, plan["workload"])
-    key = synapse.digest([work, strategy])
+    context = timing_context()
+    key = synapse.digest([work, strategy, context])
     cached = db.execute("SELECT receipt FROM lookup_cache WHERE key=?", (key,)).fetchone()
     if cached:
-        return cached[0], True
+        old = get(db, cached[0])
+        if old["correct"] and 0 <= time.time() - old["measured"] <= FRESH_SECONDS:
+            return cached[0], True
+    started = time.monotonic()
     repo = db.execute("SELECT repo FROM campaigns WHERE id=?", (cid,)).fetchone()[0]
     data = lookup.load_blob(repo, work["blob"])
-    budget = plan["seconds"] - info["evaluation_seconds"]
+    budget = plan["seconds"] - info["evaluation_seconds"] - (time.monotonic()-started)
     if budget <= 0:
         raise subprocess.TimeoutExpired("lookup", 0)
     proc = subprocess.run([sys.executable, "-B", __file__, "_worker", strategy, *work["queries"]],
                           input=data, capture_output=True, check=True, timeout=budget)
     result = json.loads(proc.stdout)
     trial = dict(contract="sisyphus.trial/v1", workload=plan["workload"], strategy=strategy,
-                 correct=result["answer"] == work["expected"], **result)
+                 correct=result["answer"] == work["expected"], context=context, measured=time.time(), **result)
     receipt = synapse.put(db, trial)
-    db.execute("INSERT INTO lookup_cache VALUES (?,?)", (key, receipt))
+    if trial["correct"]:
+        db.execute("INSERT OR REPLACE INTO lookup_cache VALUES (?,?)", (key, receipt))
     return receipt, False
 
 
@@ -127,10 +154,14 @@ def consolidate(db, cid):
     if info["state"] not in ("complete", "failed", "exhausted", "stopped") or not info["results"]:
         return
     trials = [get(db, r["receipt"]) for r in info["results"] if r.get("receipt")]
-    for trial in trials:
+    for item in info["results"]:
+        handle = item.get("receipt") or item["failure"]
+        trial = get(db, handle)
         with synapse.transaction(db):
-            db.execute("INSERT OR IGNORE INTO portfolio VALUES (?,?,?,?,?,?)",
-                       (plan["scope"], plan["workload"], trial["strategy"], synapse.digest(trial),
+            db.execute("INSERT INTO portfolio VALUES (?,?,?,?,?,?) ON CONFLICT DO UPDATE SET receipt=excluded.receipt "
+                       "WHERE coalesce(json_extract((SELECT payload FROM artifacts WHERE handle=excluded.receipt),'$.measured'),0)"
+                       " > coalesce(json_extract((SELECT payload FROM artifacts WHERE handle=portfolio.receipt),'$.measured'),0)",
+                       (plan["scope"], plan["workload"], trial["strategy"], handle,
                         plan["project"], plan["domain"]))
     costs = ", ".join(f"{t['strategy']} {t['cost']} ns ({'pass' if t['correct'] else 'fail'})" for t in trials)
     cortex.save(db, dict(project=plan["project"], status="observed",
@@ -170,11 +201,13 @@ def apply(db, cid, action, actor, approval):
                 except (OSError, ValueError, subprocess.SubprocessError) as exc:
                     state = "exhausted" if isinstance(exc, subprocess.TimeoutExpired) else "failed"
                     failure = synapse.put(db, dict(contract="sisyphus.failure/v1", strategy=strategy,
-                                                    reason=type(exc).__name__, workload=plan["workload"]))
+                                                    reason=type(exc).__name__, workload=plan["workload"],
+                                                    context=timing_context(), measured=time.time(),
+                                                    allowance=max(0,plan["seconds"]-info["evaluation_seconds"])))
                     deps.append(failure)
                     info["results"].append(dict(failure=failure))
                 info["evaluation_seconds"] += time.monotonic()-start
-                if state == "running" and info["evaluation_seconds"] >= plan["seconds"]:
+                if state in ("running", "complete") and info["evaluation_seconds"] >= plan["seconds"]:
                     state = "exhausted"
             head = synapse.event(db, cid, action+"."+state, info["objective"], info["head"], deps)
             db.execute("UPDATE campaigns SET state=?,head=?,results=?,elapsed=? WHERE id=?",
@@ -191,6 +224,18 @@ def summary(db, cid):
     return {**info, "workload":plan["workload"], "trials":trials, "rank":plan["rank"]}
 
 
+def feedback(db, cid, category, statement):
+    """An explicit observation is evidence for a later review, never an approval."""
+    info = status(db, cid)
+    plan = get(db, cid)
+    card = cortex.save(db, dict(project=plan["project"], claim=statement, status="observed",
+                                evidence=[cid, info["head"]], tags=["sisyphus", "feedback", category]))
+    with synapse.transaction(db):
+        event = synapse.event(db, cid, "feedback."+category, info["objective"], info["head"], [card["handle"]])
+        db.execute("INSERT OR IGNORE INTO campaign_feedback VALUES (?,?)", (cid,event))
+    return dict(event=event, finding=card["handle"])
+
+
 def compare(db, cid, other):
     a, b = summary(db, cid), summary(db, other)
     if a["objective"] != b["objective"]:
@@ -205,10 +250,15 @@ def catalog(db, cid):
                      project=plan["project"], state=info["state"])}
     for handle in plan["knowledge"]:
         trial = get(db, handle)
-        rows[handle] = dict(id=handle, kind="benchmark", strategy=trial["strategy"],
-                            cost=trial["cost"], correct=trial["correct"], depends=[trial["workload"]])
+        detail = {k:trial[k] for k in ("strategy","cost","correct","reason") if k in trial}
+        rows[handle] = dict(id=handle, kind="benchmark", **detail, depends=[trial["workload"]])
         rows[trial["workload"]] = dict(id=trial["workload"], kind="evidence", role="prior workload")
     current = info["head"]
+    for (handle,) in db.execute("SELECT event FROM campaign_feedback WHERE campaign=?", (cid,)):
+        evt = get(db, handle)
+        rows[handle] = dict(id=handle, kind="evidence", event=evt["kind"], depends=evt["depends"])
+        card = evt["depends"][-1]
+        rows[card] = dict(id=card,kind="finding",text=get(db,card)["claim"])
     while current:
         evt = get(db, current)
         rows[current] = dict(id=current, kind="evidence", event=evt["kind"], depends=evt["depends"])
@@ -232,6 +282,13 @@ def main():
     prep.add_argument("--limit", type=int, default=3)
     prep.add_argument("--seconds", type=int, default=10)
     prep.add_argument("--level", choices=sisyphus.LEVELS, default="ecosystem")
+    page = commands.add_parser("catalog-page")
+    page.add_argument("catalog")
+    page.add_argument("offset", type=int)
+    note = commands.add_parser("feedback")
+    note.add_argument("campaign")
+    note.add_argument("category", choices=("scope","resource","method","organization","presentation"))
+    note.add_argument("statement")
     for name in ("inspect","view","publish-view","compare","preview","apply"):
         p = commands.add_parser(name)
         p.add_argument("campaign")
@@ -243,12 +300,29 @@ def main():
         if name=="apply":
             p.add_argument("--approval", required=True)
     a = parser.parse_args()
-    read_only = a.command not in ("prepare","apply","publish-view")
+    read_only = a.command not in ("prepare","apply","publish-view","feedback")
     location = a.db.resolve().as_uri()+"?mode=ro" if read_only else str(a.db)
     with closing(sqlite3.connect(location, uri=read_only, timeout=5)) as db:
-        if a.command == "prepare":
+        if not read_only:
             initialize(db)
+        if a.command == "prepare":
             return dict(campaign=prepare(db,a.repo,a.project,a.domain,a.path,a.queries,a.limit,a.seconds,a.level,a.ref))
+        if a.command == "feedback":
+            return feedback(db,a.campaign,a.category,a.statement)
+        if a.command == "catalog-page":
+            data = get(db, a.catalog)
+            if data.get("contract") != "kosmos/v1" or a.offset < 0:
+                raise ValueError("Expected an authorized catalog and nonnegative offset")
+            keys = sorted(data["resources"])
+            rows = []
+            for key in keys[a.offset:a.offset+8]:
+                row = data["resources"][key]
+                fields = {k:row[k] for k in ("id","kind","event","cost","correct","strategy","state","text") if k in row}
+                fields["depends"] = row.get("depends", [])[:16]
+                fields["dependency_count"] = len(row.get("depends", []))
+                rows.append(fields)
+            end = a.offset+len(rows)
+            return dict(catalog=a.catalog, resources=rows, next=end if end < len(keys) else None)
         if a.command == "inspect":
             return summary(db,a.campaign)
         if a.command == "compare":
