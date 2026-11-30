@@ -2,6 +2,8 @@ import copy
 import json
 import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -143,7 +145,7 @@ class MetronTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / "record.json"
             for text in ('{"cost": null, "cost": 0.1}', '{"packets": {"a": 1, "a": 2}}',
-                         '{"cost": NaN}', '{"cost": Infinity}'):
+                         '{"cost": NaN}', '{"cost": Infinity}', '{"cost": 1e400}', '{"cost": -1e400}'):
                 path.write_text(text, encoding="utf8")
                 with self.subTest(text=text), self.assertRaises(ValueError):
                     metron.load(path)
@@ -178,6 +180,45 @@ class MetronTests(unittest.TestCase):
                        {"packets": {**one, "b": {"text": "x"}}}, {"surprise": 1}):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 metron.seal(draft(**change))
+
+    def test_freeze_never_writes_a_key_that_judge_would_refuse(self):
+        # A bad key must fail before any paid run, and must not leave a file behind.
+        for answer in (float("inf"), float("-inf"), float("nan"), [{"deep": float("inf")}], {1: "a"}, {1: "a", "1": "b"}, (1, 2)):
+            with self.subTest(answer=answer), tempfile.TemporaryDirectory() as root:
+                private = Path(root) / "key.json"
+                work = Path(root) / "work"
+                work.mkdir()
+                packets = {name: {"text": name, "answer": answer} for name in "ab"}
+                try:
+                    receipt = metron.freeze(draft(packets=packets), private, [work])
+                except ValueError:
+                    self.assertFalse(private.exists())
+                else:
+                    saved = metron.load(private)
+                    metron.unseal(saved)
+                    self.assertEqual(metron.commitment(saved), receipt["commitment"])
+                    self.assertFalse(isinstance(answer, float), "An infinite or NaN answer was frozen")
+
+    def test_the_commands_agree_on_every_number(self):
+        for number, works in (("1e400", False), ("-1e400", False), ("1e308", True), ("1e-400", True), ("0.5", True)):
+            with self.subTest(number=number), tempfile.TemporaryDirectory() as root:
+                root = Path(root)
+                (root / "work").mkdir()
+                packets = {name: {"text": name, "answer": "NUMBER"} for name in "ab"}
+                text = json.dumps(draft(packets=packets)).replace('"NUMBER"', number)
+                (root / "draft.json").write_text(text, encoding="utf8")
+                (root / "record.json").write_text('{"attempts": [], "acquisition": {}}', encoding="utf8")
+
+                def command(*args):
+                    script = Path(metron.__file__).resolve()
+                    return subprocess.run([sys.executable, "-B", str(script), *args], cwd=root, capture_output=True, text=True)
+
+                frozen = command("freeze", "draft.json", "key.json", "--workspace", "work")
+                self.assertEqual((frozen.returncode == 0, (root / "key.json").exists()), (works, works), frozen.stderr)
+                self.assertNotIn("Traceback", frozen.stderr)
+                if works:
+                    judged = command("judge", "key.json", "record.json")
+                    self.assertEqual((judged.returncode, json.loads(judged.stdout)["decision"]), (0, "abstain"), judged.stderr)
 
     def test_freeze_keeps_the_key_out_of_workspaces_and_never_overwrites(self):
         with tempfile.TemporaryDirectory() as root:

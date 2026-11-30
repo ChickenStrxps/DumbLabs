@@ -13,11 +13,11 @@ Name every workspace the tested sessions can use. Each one must be an existing f
 
 Each attempt records its session ID, route, packet, exact prompt, tools, subject, outcome, answer, verified execution, cost and time. An attempt's cost includes its retries and child agents. `acquisition` holds each route's extra setup cost and is required even when it is zero. Null means unknown.
 
-`judge` refuses a contract that `freeze` would not accept. Both commands refuse JSON that repeats a key or contains `NaN` or `Infinity`.
+`judge` refuses a contract that `freeze` would not accept. Both commands refuse JSON that repeats a key or contains `NaN`, `Infinity` or a number too large to store, such as `1e400`. Before `freeze` creates the contract file, it reads the contract back the way `judge` will. A record with a missing field, such as `session`, is also refused.
 
 `judge` abstains when:
 
-- an attempt has no session ID or reuses one, even for another route or packet
+- an attempt's session ID is null, blank or already used, even for another route or packet
 - a prompt, tool set or subject differs from the contract
 - an attempt is missing, extra, unplanned or unfinished, or its execution was not verified
 - a cost or time is unknown, or a total is too large to compare

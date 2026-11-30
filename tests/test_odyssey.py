@@ -125,6 +125,79 @@ class OdysseyTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Base"):
                 self.plan()
 
+    def test_only_the_exact_name_on_disk_counts(self):
+        # Windows opens one file under many names, so compare the written path with the real one.
+        self.write("long file name.py", "long\n")
+        (self.root / "folder").mkdir()
+        self.write("folder/inner.py", "inner\n")
+        self.commit()
+        self.spec["delivery"][0].update(state="Implemented", paths=["folder/inner.py"])
+        for path in ("base.py.", "base.py ", "base.py. .", "BASE.py", "Base.py", "FOLDER/inner.py", "folder./inner.py",
+                     "folder /inner.py", "GIT~1/HEAD", "git~1/config", "LONGFI~1.PY", ".git./HEAD", ".git /HEAD",
+                     "NUL", "nul.txt", "CON", "folder", "base.py/x", "a" * 300, "a/" * 2500 + "b", "a" * 40000):
+            with self.subTest(path=path[:40]):
+                self.node["paths"] = ["base.py", path]
+                items = self.plan()
+                self.assertEqual((items["Base"]["state"], items["Ship"]["state"]), ("Proposed", "Implemented"))
+                self.assertEqual(items["Base"]["recheck"], [path])
+                self.assertNotIn(path, odyssey.blobs(self.root, [path, "base.py"]))
+
+    def test_links_never_count_as_evidence(self):
+        with tempfile.TemporaryDirectory() as outside:
+            outside = Path(outside)
+            (outside / "evil.py").write_text("evil", encoding="utf8")
+            (self.root / "real").mkdir()
+            self.write("real/inner.py", "inner\n")
+            made = []
+            for name, target, wanted in (("away", outside, "evil.py"), ("near", self.root / "real", "inner.py")):
+                link = self.root / name
+                if os.name == "nt":
+                    subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], check=True, capture_output=True)
+                    self.addCleanup(lambda link=link: link.exists() and link.rmdir())  # This keeps the target.
+                else:
+                    link.symlink_to(target, target_is_directory=True)
+                made.append(name + "/" + wanted)
+            if os.name != "nt":
+                (self.root / "file.py").symlink_to(outside / "evil.py")
+                made.append("file.py")
+            for path in made:
+                with self.subTest(path=path):
+                    self.assertTrue((self.root / path).is_file())
+                    self.node.update(paths=["base.py", path], state="Independently verified", review={
+                        "by": "a separate reviewer", "blobs": {p: self.git("hash-object", "--", p) for p in ("base.py", path)}})
+                    self.assertEqual((self.plan()["Base"]["state"], self.plan()["Base"]["recheck"]), ("Proposed", [path]))
+            if os.name == "nt":
+                for name in ("away", "near"):
+                    (self.root / name).rmdir()
+
+    def test_the_repository_itself_can_be_reached_through_a_link(self):
+        with tempfile.TemporaryDirectory() as folder:
+            link = Path(folder) / "link"
+            if os.name == "nt":
+                subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(self.root)], check=True, capture_output=True)
+            else:
+                link.symlink_to(self.root, target_is_directory=True)
+            try:
+                self.assertEqual(odyssey.blobs(link, ["base.py"]), odyssey.blobs(self.root, ["base.py"]))
+                self.assertEqual(list(odyssey.blobs(link, ["base.py"])), ["base.py"])
+            finally:
+                link.rmdir() if os.name == "nt" else link.unlink()
+
+    def test_one_unreadable_file_only_drops_its_own_item(self):
+        real = odyssey.git
+
+        def locked(repo, *args):
+            if args[0] == "hash-object" and "tool.py" in args:
+                raise subprocess.CalledProcessError(128, "git")
+            return real(repo, *args)
+
+        self.node["paths"] = ["base.py", "tool.py"]
+        self.spec["delivery"][0].update(state="Implemented", paths=["base.py"])
+        with mock.patch("odyssey.git", locked):
+            items = self.plan()
+        self.assertEqual((items["Base"]["state"], items["Ship"]["state"]), ("Proposed", "Implemented"))
+        self.assertEqual(items["Base"]["recheck"], ["tool.py"])
+
     def test_inherited_git_settings_cannot_change_the_repository(self):
         with tempfile.TemporaryDirectory() as other:
             subprocess.check_call(["git", "init", "-q", other])
