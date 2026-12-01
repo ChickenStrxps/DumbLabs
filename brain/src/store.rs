@@ -66,6 +66,42 @@ pub enum Source {
     Local,
     /// A GitHub Actions run fetched and verified by the importer.
     GitHub(u64),
+    /// Another machine, followed over SSH.
+    Machine(String),
+}
+
+/// What is known about a machine right now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Link {
+    Connecting,
+    Live,
+    /// It is connected but has recorded nothing yet.
+    Quiet,
+    /// Its recording is turned off.
+    Off,
+    /// Its database is locked by another program.
+    Busy,
+    OtherVersion,
+    Lost,
+}
+
+impl Link {
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Connecting => "connecting",
+            Self::Live => "live",
+            Self::Quiet => "connected, nothing recorded yet",
+            Self::Off => "connected, recording is off",
+            Self::Busy => "connected, waiting for its database",
+            Self::OtherVersion => "connected, uses a different DARVIS version",
+            Self::Lost => "disconnected, showing its last activity",
+        }
+    }
+
+    /// Whether its newest activity is still arriving.
+    pub fn is_live(self) -> bool {
+        matches!(self, Self::Live | Self::Busy)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -199,6 +235,14 @@ impl Store {
             self.clear();
         }
         before != (self.status.clone(), self.cursor.clone(), self.instances.len(), self.bad.len())
+    }
+
+    /// Check the records already copied from another machine.
+    pub(crate) fn poll_from(&mut self, db: &Connection) {
+        self.status = self.read_snapshot(db).unwrap_or_else(|error| Status::Unreadable(plain(&error)));
+        if self.status != Status::Ready {
+            self.clear();
+        }
     }
 
     fn read(&mut self) -> rusqlite::Result<Status> {
@@ -362,7 +406,7 @@ impl Store {
         Ok(())
     }
 
-    fn report(&self) -> Report {
+    pub(crate) fn report(&self) -> Report {
         let mut instances: Vec<_> = self.instances.values().cloned().collect();
         // Newest first. The ID only breaks ties, so the order never jumps around.
         instances.sort_by(|a, b| b.last().cmp(&a.last()).then_with(|| a.id.cmp(&b.id)));
@@ -373,7 +417,7 @@ impl Store {
                 self.hidden()
             ));
         }
-        Report { instances, messages }
+        Report { instances, messages, ..Report::default() }
     }
 }
 
@@ -433,7 +477,7 @@ fn record(handle: &str, payload: &str) -> Option<Value> {
     serde_json::from_str::<Value>(payload).ok().filter(Value::is_object)
 }
 
-fn is_handle(text: &str) -> bool {
+pub(crate) fn is_handle(text: &str) -> bool {
     text.len() == 64 && text.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
@@ -495,6 +539,41 @@ pub struct Library {
 pub struct Report {
     pub instances: Vec<Arc<Instance>>,
     pub messages: Vec<String>,
+    /// Each machine's connection, and how far this computer's clock is ahead of it in milliseconds.
+    pub machines: BTreeMap<String, (Link, i64)>,
+}
+
+impl Report {
+    /// How far this computer's clock is ahead of the one that recorded a task.
+    pub fn skew(&self, source: &Source) -> i64 {
+        match source {
+            Source::Machine(name) => self.machines.get(name).map_or(0, |(_, skew)| *skew),
+            _ => 0,
+        }
+    }
+
+    /// Whether a task's newest events are still arriving.
+    pub fn is_live(&self, source: &Source) -> bool {
+        match source {
+            Source::Machine(name) => self.machines.get(name).is_some_and(|(link, _)| link.is_live()),
+            _ => true,
+        }
+    }
+
+    /// Show activity from several places together, newest first.
+    pub fn join(all: impl IntoIterator<Item = Self>) -> Self {
+        let mut joined = Self::default();
+        for report in all {
+            joined.instances.extend(report.instances);
+            joined.messages.extend(report.messages);
+            joined.machines.extend(report.machines);
+        }
+        let mut instances = std::mem::take(&mut joined.instances);
+        let at = |one: &Instance| one.last() + joined.skew(&one.source);
+        instances.sort_by(|a, b| at(b).cmp(&at(a)).then_with(|| (&a.source, &a.id).cmp(&(&b.source, &b.id))));
+        joined.instances = instances;
+        joined
+    }
 }
 
 impl Library {

@@ -1,16 +1,20 @@
 //! The window: pick a task, then watch or replay which regions it really used.
 
+mod deep;
+
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use eframe::egui::{
-    self, Align2, Color32, CornerRadius, FontId, Key, Mesh, Pos2, Rect, Response, RichText, Role, Sense, Shape,
-    Stroke, StrokeKind, Ui, Vec2, WidgetInfo, epaint::{CubicBezierShape, RectShape}, vec2,
+    self, Align2, Color32, CornerRadius, FontId, Key, Mesh, PointerButton, Pos2, Rect, Response, RichText, Role,
+    Sense, Shape, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, pos2, epaint::{CubicBezierShape, RectShape}, vec2,
 };
 use serde_json::Value;
 
-use crate::model::{Brain, Look, Proof, Shown, family};
-use crate::store::{Event, Instance, Report, Source, State};
+use crate::icons::{self, icon, tint};
+use crate::model::{Brain, Look, Proof, Shown, UNKNOWN_AFTER, family, latest};
+use crate::space::{self, Camera, Scene};
+use crate::store::{Event, Instance, Link, Report, Source, State};
 
 /// How long a region keeps glowing after it finishes.
 const GLOW: i64 = 8_000;
@@ -99,8 +103,25 @@ pub struct App {
     moved: f64,
     region: Option<String>,
     links: bool,
+    /// The 2D view is the large one.
+    flat: bool,
+    camera: Camera,
+    /// The large and small solid brains.
+    drawn: [deep::Drawn; 2],
     reduced: bool,
     clock: fn() -> i64,
+}
+
+/// What both views show.
+#[derive(Clone, Copy)]
+struct Scenery<'a> {
+    looks: &'a std::collections::BTreeMap<&'a str, Look>,
+    /// The connections really used, newest last.
+    path: &'a [(&'a str, &'a str)],
+    /// The last region that ran and the next step's region.
+    next: Option<(&'a str, &'a str)>,
+    mode: &'a str,
+    now: i64,
 }
 
 impl App {
@@ -129,6 +150,9 @@ impl App {
             moved: 0.0,
             region: None,
             links: false,
+            flat: false,
+            camera: Camera::default(),
+            drawn: Default::default(),
             reduced,
             clock,
         }
@@ -255,6 +279,21 @@ impl App {
             Proof::Claimed => "Region states: claimed in the registry, not checked".into(),
         };
         ui.label(RichText::new(proof).size(12.0).color(SOFT));
+        if !self.report.machines.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                for (name, (link, _)) in &self.report.machines {
+                    let shown = match link {
+                        Link::Live => Shown::Done,
+                        Link::Connecting | Link::Quiet | Link::Off => Shown::Planned,
+                        Link::Busy | Link::OtherVersion => Shown::Blocked,
+                        Link::Lost => Shown::Failed,
+                    };
+                    let (rect, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
+                    mark(ui.painter(), rect.center(), 5.0, shown, color(shown));
+                    ui.label(RichText::new(format!("{name}: {}", link.word())).size(12.0).color(SOFT));
+                }
+            });
+        }
         for message in &self.report.messages {
             let text = format!("! {message}");
             ui.label(RichText::new(text).color(color(Shown::Blocked)));
@@ -275,8 +314,9 @@ impl App {
         egui::ScrollArea::vertical().auto_shrink(false).show_rows(ui, 42.0, rows.len(), |ui, range| {
             for (found, depth) in &rows[range] {
                 let current = self.selected().is_some_and(|one| one.id == found.id && one.source == found.source);
-                let place = match found.source {
+                let place = match &found.source {
                     Source::Local => String::new(),
+                    Source::Machine(name) => format!("on {name}, "),
                     Source::GitHub(run) => format!("GitHub run {run}, "),
                 };
                 let child = if *depth > 0 { "child, " } else { "" };
@@ -285,7 +325,7 @@ impl App {
                     "{child}{place}{}, {events} event{}, {}",
                     found.mode,
                     if events == 1 { "" } else { "s" },
-                    ago(now - found.last())
+                    ago(now - found.last() - self.report.skew(&found.source))
                 );
                 let size = vec2(ui.available_width(), 42.0);
                 let (rect, response) = ui.allocate_exact_size(size, Sense::click());
@@ -367,7 +407,12 @@ impl App {
     fn details(&mut self, ui: &mut Ui, looks: &std::collections::BTreeMap<&str, Look>, found: Option<&Instance>) {
         ui.add_space(6.0);
         if let Some(region) = self.region.clone().and_then(|id| self.brain.region(&id)) {
-            ui.label(RichText::new(&region.id).size(17.0).strong());
+            ui.horizontal(|ui| {
+                let (rect, _) = ui.allocate_exact_size(Vec2::splat(34.0), Sense::hover());
+                let unbuilt = looks.get(region.id.as_str()).is_some_and(|look| look.shown == Shown::Proposed);
+                badge(ui.painter(), rect.center(), 12.0, &region.id, unbuilt);
+                ui.label(RichText::new(&region.id).size(17.0).strong());
+            });
             ui.label(RichText::new(format!("{} branch, {}", region.branch, region.state)).color(SOFT));
             ui.label(&region.objective);
             if !region.requires.is_empty() {
@@ -410,6 +455,8 @@ impl App {
                     ui.horizontal(|ui| {
                         let (rect, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
                         mark(ui.painter(), rect.center(), 5.5, shown, color(shown));
+                        let (rect, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+                        icon(ui.painter(), rect.center(), 7.0, &step.region, tint(&step.region, false));
                         ui.label(format!("{}, {}: {}", step.id, step.region, shown.word())).on_hover_text(&step.when);
                     });
                 }
@@ -441,17 +488,50 @@ impl App {
         }
     }
 
-    fn brain(&mut self, ui: &mut Ui, looks: &std::collections::BTreeMap<&str, Look>, events: &[Event], now: i64) {
+    /// Draw one large view, with the other one live in the corner.
+    fn views(&mut self, ui: &mut Ui, shown: Scenery) {
         let area = ui.available_rect_before_wrap();
-        let scale = (area.width() / 1.0).min(area.height() / 0.91);
-        let origin = area.center() - vec2(0.54, 0.452) * scale;
+        let corner = space::inset(area);
+        let large = self.flat;
+        for (rect, flat, small) in [(area, large, false), (corner, !large, true)] {
+            ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
+                ui.set_clip_rect(rect.intersect(ui.clip_rect()));
+                if small {
+                    ui.painter().rect_filled(rect, 8.0, PANEL);
+                }
+                if flat {
+                    self.flat(ui, rect.shrink(if small { 6.0 } else { 0.0 }), shown, small);
+                } else {
+                    self.deep(ui, rect, shown, small);
+                }
+            });
+        }
+        let name = if large { "Make the 3D view large" } else { "Make the 2D view large" };
+        let swap = ui.interact(corner, egui::Id::unique("swap views"), Sense::click());
+        swap.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
+        let edge = outline(&swap, false);
+        let edge = if edge == Stroke::NONE { Stroke::new(1.0, Color32::from_rgb(78, 92, 128)) } else { edge };
+        ui.painter().rect_stroke(corner, 8.0, edge, StrokeKind::Inside);
+        let text = if large { "3D, click to swap" } else { "2D, click to swap" };
+        let font = FontId::proportional(10.0);
+        if corner.width() > 160.0 {
+            ui.painter().text(corner.left_bottom() + vec2(7.0, -5.0), Align2::LEFT_BOTTOM, text, font, SOFT);
+        }
+        if swap.on_hover_text(name).clicked() {
+            self.flat = !large;
+        }
+    }
+
+    fn flat(&mut self, ui: &mut Ui, area: Rect, shown: Scenery, small: bool) {
+        let Scenery { looks, path, next, now, .. } = shown;
+        let (origin, scale) = flat_fit(area, small);
         let at = |x: f32, y: f32| origin + vec2(x, y) * scale;
         let time = ui.input(|input| input.time);
         draw_brain(ui, &at, scale);
 
-        let small = FontId::proportional((scale * 0.0125).clamp(9.0, 12.0));
-        for (name, x, y) in BRANCHES {
-            ui.painter().text(at(x, y), Align2::CENTER_CENTER, name.to_uppercase(), small.clone(), FAINT);
+        let font = FontId::proportional((scale * 0.0125).clamp(9.0, 12.0));
+        for (name, x, y) in BRANCHES.into_iter().filter(|_| !small) {
+            ui.painter().text(at(x, y), Align2::CENTER_CENTER, name.to_uppercase(), font.clone(), FAINT);
         }
         let size = vec2(CARD_SIZE.0, CARD_SIZE.1) * scale;
         let rects: std::collections::BTreeMap<&str, Rect> =
@@ -468,8 +548,6 @@ impl App {
                 }
             }
         }
-        let brain = Arc::clone(&self.brain);
-        let path = brain.path(events);
         for (index, (from, to)) in path.iter().enumerate() {
             let (Some(a), Some(b)) = (rects.get(from), rects.get(to)) else { continue };
             let newest = index + 1 == path.len();
@@ -483,10 +561,7 @@ impl App {
                 ui.painter().circle_filled(curve[spot as usize], 4.0, Color32::WHITE);
             }
         }
-        let last = events.iter().rev().find(|event| event.state.is_run()).map(|event| event.region.as_str());
-        let next = looks.iter().find(|(_, look)| look.next).map(|(id, _)| *id);
-        if let (Some(from), Some(to)) = (last, next)
-            && from != to
+        if let Some((from, to)) = next
             && let (Some(a), Some(b)) = (rects.get(from), rects.get(to))
         {
             let curve = bend(a.center(), b.center());
@@ -494,30 +569,105 @@ impl App {
             arrow(ui, &curve, *b, NEXT);
         }
 
-        let mut wake = Duration::from_secs(30);
         for (id, _, _) in PLACES {
-            let (Some(look), Some(region)) = (looks.get(id), brain.region(id)) else { continue };
-            let glow = strength(look, now, time, self.reduced);
-            if look.shown == Shown::Running && !self.reduced || look.lit.is_some_and(|lit| now - lit < GLOW) {
-                wake = wake.min(Duration::from_millis(if self.reduced { 500 } else { 33 }));
-            }
-            let chosen = self.region.as_deref() == Some(id);
-            let spoken = format!(
-                "{id}, {} branch, {}, {}{}",
-                region.branch,
-                region.state,
-                look.shown.word(),
-                if look.next { ", next step" } else { "" }
-            );
-            let response = ui.interact(rects[id], egui::Id::unique(("region", id)), Sense::click());
-            response.widget_info(|| WidgetInfo::selected(Role::Button, true, chosen, &spoken));
-            draw_region(ui, rects[id], id, look, glow, outline(&response, chosen));
-            if response.on_hover_text(&spoken).clicked() {
-                self.region = if chosen { None } else { Some(id.to_owned()) };
-            }
+            self.region_card(ui, id, rects[id], shown, small);
         }
-        ui.ctx().request_repaint_after(wake);
     }
+
+    /// Draw one region in either view. Only the large view's regions can be chosen.
+    fn region_card(&mut self, ui: &Ui, id: &'static str, rect: Rect, shown: Scenery, small: bool) {
+        let Some(look) = shown.looks.get(id) else { return };
+        let glow = strength(look, shown.now, ui.input(|input| input.time), self.reduced);
+        let chosen = self.region.as_deref() == Some(id);
+        if small {
+            let focus = if chosen { Stroke::new(1.5, TEXT) } else { Stroke::NONE };
+            return draw_region(ui, rect, id, look, glow, focus);
+        }
+        // Moved or zoomed cards can leave the view, so keep their clickable area inside it.
+        let Some(response) = self.region_button(ui, id, rect, shown) else { return };
+        draw_region(ui, rect, id, look, glow, outline(&response, chosen));
+    }
+
+    /// Let someone choose a region in the large view.
+    fn region_button(&mut self, ui: &Ui, id: &'static str, rect: Rect, shown: Scenery) -> Option<Response> {
+        let brain = Arc::clone(&self.brain);
+        let (look, region) = (shown.looks.get(id)?, brain.region(id)?);
+        let chosen = self.region.as_deref() == Some(id);
+        let spoken = format!(
+            "{id}, {} branch, {}, {}{}",
+            region.branch,
+            region.state,
+            look.shown.word(),
+            if look.next { ", next step" } else { "" }
+        );
+        let response = ui.interact(rect.intersect(ui.clip_rect()), egui::Id::unique(("region", id)), Sense::click());
+        response.widget_info(|| WidgetInfo::selected(Role::Button, true, chosen, &spoken));
+        if response.clicked() {
+            self.region = if chosen { None } else { Some(id.to_owned()) };
+        }
+        // The large 3D view's prompts already show this when they grow.
+        Some(if self.flat { response.on_hover_text(&spoken) } else { response })
+    }
+
+    fn controls(&mut self, ui: &mut Ui, area: Rect) {
+        let place = Rect::from_min_max(pos2(area.left(), area.bottom() - 54.0), area.max);
+        ui.painter().rect_filled(place.expand2(vec2(0.0, 5.0)), 0.0, BACK);
+        ui.scope_builder(UiBuilder::new().max_rect(place), |ui| {
+            ui.horizontal_wrapped(|ui| {
+                for (text, name, yaw, pitch, zoom) in [
+                    ("Left", "Turn left", -0.15, 0.0, 1.0),
+                    ("Right", "Turn right", 0.15, 0.0, 1.0),
+                    ("Up", "Tilt up", 0.0, -0.12, 1.0),
+                    ("Down", "Tilt down", 0.0, 0.12, 1.0),
+                    ("-", "Zoom out", 0.0, 0.0, 1.0 / 1.2),
+                    ("+", "Zoom in", 0.0, 0.0, 1.2),
+                ] {
+                    let button = ui.button(text);
+                    button.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
+                    if button.on_hover_text(name).clicked() {
+                        self.camera.turn(yaw, pitch);
+                        self.camera.zoom(zoom);
+                    }
+                }
+                if ui.button("Reset view").clicked() {
+                    self.camera = Camera::default();
+                }
+            });
+            let text = "Drag to spin, right-drag to move, scroll to zoom. Each region covers both sides. Thin: step order. Bright: really ran. Dashed: next.";
+            ui.add(egui::Label::new(RichText::new(text).size(11.0).color(FAINT)).truncate());
+        });
+    }
+}
+
+/// Where the 2D brain starts and how large it is. As the large view, it never goes under the small one.
+fn flat_fit(area: Rect, small: bool) -> (Pos2, f32) {
+    let fit = |area: Rect| {
+        let scale = (area.width() / 1.0).min(area.height() / 0.91);
+        (area.center() - vec2(0.54, 0.452) * scale, scale)
+    };
+    if small {
+        return fit(area);
+    }
+    let corner = space::inset(area).expand(4.0);
+    let clear = |found: &(Pos2, f32)| !flat_parts(*found).any(|part| part.intersects(corner));
+    // Move left or down, whichever keeps the brain larger.
+    let left = (0..=20).map(|step| fit(area.with_max_x(area.right() - area.width() * 0.02 * step as f32)));
+    let below = fit(area.with_min_y(corner.bottom()));
+    left.filter(clear).chain([below]).max_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or(below)
+}
+
+fn flat_parts((origin, scale): (Pos2, f32)) -> impl Iterator<Item = Rect> {
+    let place = move |x: f32, y: f32, size: Vec2| Rect::from_center_size(origin + vec2(x, y) * scale, size);
+    let cards = PLACES.iter().map(move |(_, x, y)| place(*x, *y, vec2(CARD_SIZE.0, CARD_SIZE.1) * scale));
+    // Branch names stay readable in small windows, so they can be wider than the cards are.
+    let wide = |name: &str| (name.len() as f32 * 0.4 + 1.0) * 2.0 * (scale * 0.0125).clamp(9.0, 12.0) * 0.9;
+    let widths: Vec<f32> = BRANCHES.iter().map(|(name, _, _)| wide(name)).collect();
+    cards.chain(BRANCHES.iter().zip(widths).map(move |((_, x, y), width)| place(*x, *y, vec2(width, 16.0))))
+}
+
+/// Every card and branch name in the large 2D view.
+pub fn flat_layout(area: Rect) -> Vec<Rect> {
+    flat_parts(flat_fit(area, false)).collect()
 }
 
 impl eframe::App for App {
@@ -543,7 +693,14 @@ impl App {
         let found = self.selected().cloned();
         let events = found.as_ref().map_or(&[][..], |found| &found.events[..self.visible()]);
         // Replay shows the moment of its last event, as it looked then.
-        let moment = if self.shown.is_some() { events.last().map_or(now, |event| event.at) } else { now };
+        let last = events.last().map(|event| event.at);
+        let source = found.as_ref().map_or(&Source::Local, |found| &found.source);
+        let moment = match last {
+            Some(last) if self.shown.is_some() => last,
+            // A disconnected machine may have finished since then, so its last view must not look active.
+            Some(last) if !self.report.is_live(source) => (now - self.report.skew(source)).max(last + UNKNOWN_AFTER + 1),
+            _ => now - self.report.skew(source),
+        };
         // Drawing borrows the looks while it changes other settings, so hold the brain separately.
         let brain = Arc::clone(&self.brain);
         let mode = found.as_ref().map_or("Stable", |found| found.mode.as_str());
@@ -552,8 +709,22 @@ impl App {
             .resizable(true)
             .default_size(265.0)
             .show(ui, |ui| self.details(ui, &looks, found.as_deref()));
+        let path = latest(&brain.path(events));
+        let ran = events.iter().rev().find(|event| event.state.is_run()).map(|event| event.region.as_str());
+        let next = looks.iter().find(|(_, look)| look.next).map(|(id, _)| *id);
+        let next = ran.zip(next).filter(|(from, to)| from != to);
+        // With no task, show every step.
+        let mode = if found.is_some() { mode } else { "Labs" };
+        let shown = Scenery { looks: &looks, path: &path, next, mode, now: moment };
         let frame = egui::Frame::new().fill(BACK).inner_margin(8.0);
-        egui::CentralPanel::default().frame(frame).show(ui, |ui| self.brain(ui, &looks, events, moment));
+        egui::CentralPanel::default().frame(frame).show(ui, |ui| self.views(ui, shown));
+        let active = |look: &Look| look.shown == Shown::Running && !self.reduced || look.lit.is_some_and(|lit| moment - lit < GLOW);
+        let wake = match (looks.values().any(active), self.reduced) {
+            (false, _) => Duration::from_secs(30),
+            (true, true) => Duration::from_millis(500),
+            (true, false) => Duration::from_millis(33),
+        };
+        ui.ctx().request_repaint_after(wake);
     }
 }
 
@@ -610,6 +781,13 @@ fn arrow(ui: &Ui, curve: &[Pos2], card: Rect, tone: Color32) {
     let way = (curve[end] - curve[end - 1]).normalized();
     let (tip, side) = (curve[end - 1] + way * 4.0, way.rot90() * 4.5);
     ui.painter().add(Shape::convex_polygon(vec![tip, tip - way * 9.0 + side, tip - way * 9.0 - side], tone, Stroke::NONE));
+}
+
+/// Draw a region's icon and the ring around it. Only these use its own color.
+fn badge(painter: &egui::Painter, center: Pos2, size: f32, id: &str, unbuilt: bool) {
+    let tone = tint(id, unbuilt);
+    painter.circle(center, size * 1.4, icons::BADGE, Stroke::new(1.0, tone.gamma_multiply(0.75)));
+    icon(painter, center, size, id, tone);
 }
 
 /// Draw a different shape for each state, so color is never the only difference.
@@ -677,22 +855,33 @@ fn draw_region(ui: &Ui, rect: Rect, id: &str, look: &Look, glow: f32, focus: Str
     }
     let painter = painter.with_clip_rect(rect.intersect(ui.clip_rect()));
     let unit = rect.height();
-    mark(&painter, rect.left_center() + vec2(unit * 0.3, 0.0), unit * 0.14, look.shown, tone);
-    let left = rect.left_center() + vec2(unit * 0.56, 0.0);
+    if unit < 15.0 {
+        // A small view has no room for text, so fill the card with its state's shape.
+        mark(&painter, rect.center(), unit * 0.32, look.shown, tone);
+        return;
+    }
+    let size = icons::reach(unit);
+    let center = rect.left_center() + vec2(size * 1.4 + unit * 0.06, 0.0);
+    badge(&painter, center, size, id, unbuilt);
+    let left = center + vec2(size * 1.4 + unit * 0.06, 0.0);
     let name = if unbuilt { SOFT } else { TEXT };
-    let room = rect.right() - left.x - unit * 0.08;
+    let room = rect.right() - left.x - unit * 0.14;
     // Shrink long text until all of it fits.
     let fit = |text: &str, size: f32| {
         let wide = painter.layout_no_wrap(text.to_owned(), FontId::proportional(size), name).size().x;
         FontId::proportional(size * (room / wide).min(1.0))
     };
     painter.text(left - vec2(0.0, unit * 0.02), Align2::LEFT_BOTTOM, id, fit(id, unit * 0.31), name);
-    let (below, word) = (left + vec2(0.0, unit * 0.04), look.shown.word());
-    painter.text(below, Align2::LEFT_TOP, word, fit(word, unit * 0.25), tone);
+    let word = look.shown.word();
+    mark(&painter, left + vec2(unit * 0.11, unit * 0.2), unit * 0.1, look.shown, tone);
+    let room = room - unit * 0.28;
+    let wide = painter.layout_no_wrap(word.to_owned(), FontId::proportional(unit * 0.25), tone).size().x;
+    let font = FontId::proportional(unit * 0.25 * (room / wide).min(1.0));
+    painter.text(left + vec2(unit * 0.28, unit * 0.2), Align2::LEFT_CENTER, word, font, tone);
     if look.next {
-        let badge = Rect::from_center_size(rect.right_top() - vec2(unit * 0.45, 0.0), vec2(unit * 0.95, unit * 0.4));
+        let badge = Rect::from_center_size(rect.right_top() - vec2(unit * 0.45, unit * 0.1), vec2(unit * 0.8, unit * 0.3));
         ui.painter().rect_filled(badge, 4.0, NEXT);
-        let font = FontId::proportional(unit * 0.26);
+        let font = FontId::proportional(unit * 0.23);
         ui.painter().text(badge.center(), Align2::CENTER_CENTER, "NEXT", font, BACK);
     }
 }

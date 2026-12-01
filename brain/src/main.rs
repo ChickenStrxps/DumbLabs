@@ -1,10 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::collections::BTreeMap;
+use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use darvis_brain::app::{App, Feed};
 use darvis_brain::github;
+use darvis_brain::machines;
 use darvis_brain::model;
 use darvis_brain::store::{Library, Report, home};
 use eframe::egui;
@@ -55,16 +58,31 @@ fn watch(ctx: &egui::Context, feed: &Feed, run: Option<u64>) {
         }
         let Some(folder) = home(std::env::var("DARVIS_BRAIN").ok(), std::env::var("LOCALAPPDATA").ok()) else {
             let messages = vec!["Recording is off because DARVIS_BRAIN is set to off.".into()];
-            return send(Report { instances: Vec::new(), messages });
+            return send(Report { messages, ..Report::default() });
         };
+        let (sender, reports) = mpsc::channel();
+        for name in machines::listed(&folder) {
+            let sender = sender.clone();
+            thread::spawn(move || machines::watch(&name, &sender));
+        }
+        let mut elsewhere = BTreeMap::new();
         let mut library = Library::new(folder);
         // Always send the first report, because it may hold a message even if nothing was read.
         library.poll();
-        send(library.report());
+        let mut local = library.report();
+        send(local.clone());
         loop {
-            thread::sleep(EVERY);
+            // Another machine's activity ends the wait early.
+            let arrived = reports.recv_timeout(EVERY).ok();
+            let mut changed = arrived.is_some();
+            elsewhere.extend(arrived);
+            elsewhere.extend(reports.try_iter());
             if let Some(report) = library.poll() {
-                send(report);
+                local = report;
+                changed = true;
+            }
+            if changed {
+                send(Report::join([local.clone()].into_iter().chain(elsewhere.values().cloned())));
             }
         }
     });

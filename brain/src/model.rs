@@ -175,6 +175,24 @@ impl Brain {
     }
 }
 
+impl Brain {
+    /// The saved order of the steps, starting with Odyssey. This says nothing about what a task really ran.
+    pub fn order(&self, mode: &str) -> Vec<(&str, &str)> {
+        let steps = self.steps.iter().filter(|step| step.modes.is_empty() || step.modes.iter().any(|found| found == mode));
+        let mut regions: Vec<&str> = std::iter::once("Odyssey").chain(steps.map(|step| step.region.as_str())).collect();
+        regions.dedup();
+        regions.windows(2).map(|pair| (pair[0], pair[1])).collect()
+    }
+}
+
+/// Keep only the latest use of each connection. The newest comes last.
+pub fn latest<'a>(path: &[(&'a str, &'a str)]) -> Vec<(&'a str, &'a str)> {
+    let last: HashMap<_, usize> = path.iter().enumerate().map(|(index, pair)| (*pair, index)).collect();
+    let mut found: Vec<_> = last.into_iter().collect();
+    found.sort_unstable_by_key(|(_, index)| *index);
+    found.into_iter().map(|(pair, _)| pair).collect()
+}
+
 /// How a region looks. Each has its own shape and word as well as its own color.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Shown {

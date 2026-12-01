@@ -10,6 +10,7 @@ use std::time::Instant;
 
 use common::{Lab, checkout};
 use darvis_brain::app::{App, Feed, mark};
+use darvis_brain::icons::{BADGE, ICONS, icon, tint};
 use darvis_brain::model::{Shown, UNKNOWN_AFTER, roadmap};
 use darvis_brain::store::Report;
 use eframe::egui::{self, Color32, Key, accesskit::Role, vec2};
@@ -287,6 +288,189 @@ fn everything_works_from_the_keyboard() {
 }
 
 #[test]
+fn the_two_views_swap_and_share_everything() {
+    let (lab, _) = Lab::demo();
+    let report = lab.report();
+    let (_, clock) = clock!(SWAP, newest(&report) + 700);
+    let mut window = Window::new(report, clock, true);
+    let regions = |window: &Window| {
+        let mut found: Vec<_> = window.labels().into_iter().filter(|label| label.split(", ").count() > 3 && label.contains(" branch, ")).collect();
+        found.sort();
+        found
+    };
+    let (start, shown) = (regions(&window), (window.shown().0.to_owned(), window.shown().1));
+    assert_eq!(start.len(), 24, "Each region has one button, even with two views: {start:#?}");
+    let place = |window: &Window, name: &str| {
+        let root = window.harness.root();
+        let node = root.children_recursive().find(|node| {
+            node.accesskit_node().label().is_some_and(|label| label.starts_with(name))
+        });
+        node.unwrap().rect()
+    };
+    let deep = place(&window, "Cortex, ");
+    window.frame("20-3d-large");
+    window.click("Make the 2D view large");
+    assert_ne!(place(&window, "Cortex, "), deep);
+    assert_eq!((regions(&window), window.shown()), (start.clone(), (shown.0.as_str(), shown.1)));
+    window.frame("21-2d-large");
+    window.click("Kosmos, Cognitive branch, Experimental, done");
+    window.click("Make the 3D view large");
+    assert!(window.says("In this task: done"), "The chosen region stays chosen");
+    assert_eq!(place(&window, "Cortex, "), deep);
+
+    for button in ["Turn left", "Turn right", "Tilt up", "Tilt down", "Zoom in", "Zoom out"] {
+        window.click(button);
+        assert_ne!(place(&window, "Cortex, "), deep, "{button} did nothing");
+        assert_eq!(regions(&window), start);
+        window.click("Reset view");
+        assert_eq!(place(&window, "Cortex, "), deep);
+    }
+    for _ in 0..3 {
+        window.click("Turn right");
+        window.click("Tilt up");
+    }
+    window.frame("22-3d-turned");
+    window.click("Reset view");
+    for _ in 0..4 {
+        window.click("Zoom in");
+    }
+    window.frame("23-3d-zoomed");
+    window.click("Reset view");
+    window.harness.set_size(vec2(900.0, 600.0));
+    window.harness.run_steps(5);
+    assert_eq!(regions(&window), start);
+    window.frame("24-3d-small-window");
+    window.click("Make the 2D view large");
+    window.frame("25-2d-small-window");
+}
+
+/// Find a region's button by the start of its label.
+fn button(window: &Window, name: &str) -> egui::Rect {
+    let root = window.harness.root();
+    let mut nodes = root.children_recursive();
+    let found = nodes.find(|node| node.accesskit_node().label().is_some_and(|label| label.starts_with(name)));
+    found.unwrap().rect()
+}
+
+/// How much of the space around a resting prompt changed. A thicker outline can't reach most of it.
+fn grew(rest: egui::Rect, before: &[u8], after: &[u8]) -> f32 {
+    let (inner, outer) = (rest.expand(6.0), rest.expand2(vec2(rest.width() * 0.28, rest.height() * 0.28)));
+    let (mut changed, mut total) = (0, 0);
+    for y in outer.top() as usize..outer.bottom() as usize {
+        for x in outer.left() as usize..outer.right() as usize {
+            if !inner.contains(egui::pos2(x as f32, y as f32)) {
+                let index = (y * 1440 + x) * 4;
+                total += 1;
+                changed += usize::from(before[index..index + 3] != after[index..index + 3]);
+            }
+        }
+    }
+    changed as f32 / total as f32
+}
+
+#[test]
+fn prompts_grow_near_the_cursor_and_with_the_keyboard() {
+    let (lab, _) = Lab::demo();
+    let report = lab.report();
+    let (_, clock) = clock!(NEAR, newest(&report) + 700);
+    for reduced in [false, true] {
+        let mut window = Window::new(report.clone(), clock, reduced);
+        let rest = button(&window, "Cortex, ");
+        let other = button(&window, "Praxis, ");
+        // Getting closer makes the nearest prompt larger.
+        let mut sizes = vec![rest.width()];
+        for away in [90.0, 60.0, 30.0] {
+            window.harness.hover_at(rest.center_bottom() + vec2(0.0, away));
+            window.harness.run_steps(6);
+            sizes.push(button(&window, "Cortex, ").width());
+        }
+        window.harness.hover_at(rest.center());
+        window.harness.run_steps(6);
+        sizes.push(button(&window, "Cortex, ").width());
+        assert!(sizes.windows(2).all(|pair| pair[0] <= pair[1]), "{sizes:?}");
+        assert!(sizes[4] > sizes[0] * 1.7, "{sizes:?}");
+        assert_eq!(button(&window, "Praxis, "), other, "A prompt far from the cursor must not grow");
+        window.frame(if reduced { "30-near-reduced" } else { "31-near" });
+        window.harness.hover_at(egui::pos2(60.0, 500.0));
+        window.harness.run_steps(6);
+        assert_eq!(button(&window, "Cortex, "), rest, "It must shrink when the cursor leaves");
+
+        // With reduced motion, the size changes at once. Otherwise it takes several frames.
+        window.harness.hover_at(rest.center());
+        window.harness.run_steps(1);
+        let first = button(&window, "Cortex, ").width();
+        window.harness.run_steps(6);
+        let last = button(&window, "Cortex, ").width();
+        assert_eq!(first == last, reduced, "{first} then {last}, reduced: {reduced}");
+        window.harness.hover_at(egui::pos2(60.0, 500.0));
+        window.harness.run_steps(6);
+
+        // Keyboard focus draws it large too.
+        let before = window.frame("32-before-focus");
+        window.harness.get_by_label_contains("Cortex, Cognitive branch").focus();
+        window.harness.run_steps(6);
+        let after = window.frame("33-focus");
+        assert!(grew(rest, &before, &after) > 0.7, "Focus must make the prompt larger");
+
+        // So does choosing it, even after the cursor and focus leave.
+        let mut window = Window::new(report.clone(), clock, reduced);
+        let before = window.frame("37-before-choosing");
+        window.harness.get_by_label_contains("Cortex, Cognitive branch").click();
+        window.harness.run_steps(2);
+        window.harness.get_by_role_and_label(Role::Button, "Replay").focus();
+        window.harness.hover_at(egui::pos2(60.0, 500.0));
+        window.harness.run_steps(8);
+        let after = window.frame("38-chosen");
+        assert!(grew(rest, &before, &after) > 0.7, "Choosing a region must make its prompt larger");
+    }
+}
+
+#[test]
+fn the_surface_glows_only_for_recorded_activity_and_then_fades() {
+    let (lab, _) = Lab::demo();
+    let report = lab.report();
+    let (now, clock) = clock!(SURFACE, newest(&report) + 700);
+    let mut window = Window::new(report.clone(), clock, true);
+    // The space to the left of Odyssey's point only shows the brain's surface. Odyssey really ran.
+    let rest = button(&window, "Odyssey, ");
+    let spot = rest.left_bottom() + vec2(-16.0, 8.0);
+    let green = |image: &[u8]| {
+        let index = (spot.y as usize * 1440 + spot.x as usize) * 4;
+        i32::from(image[index + 1]) - i32::from(image[index])
+    };
+    let lit = green(&window.frame("34-surface-lit"));
+    // Much later, the same task must not glow.
+    now.store(newest(&report) + 3_600_000, Ordering::Relaxed);
+    window.harness.run_steps(3);
+    let faded = green(&window.frame("35-surface-faded"));
+    assert!(lit > 15 && faded < 5, "lit: {lit}, faded: {faded}");
+    let idle = Window::new(Lab::new().report(), clock, true).frame("36-surface-idle");
+    assert!(green(&idle) < 5, "An idle brain must not glow");
+}
+
+#[test]
+fn every_prompt_stays_reachable_during_a_full_turn() {
+    let (lab, _) = Lab::demo();
+    let report = lab.report();
+    let (_, clock) = clock!(AROUND, newest(&report) + 700);
+    let mut window = Window::new(report, clock, true);
+    for turn in 0..42 {
+        window.click("Turn right");
+        if std::env::var_os("BRAIN_FRAMES").is_some() {
+            window.frame(&format!("60-spin-{turn:02}"));
+        }
+        if turn % 6 == 0 {
+            window.frame(&format!("40-around-{turn:02}"));
+            let rects: Vec<_> = darvis_brain::app::PLACES.iter().map(|(id, _, _)| button(&window, &format!("{id}, "))).collect();
+            for (index, one) in rects.iter().enumerate() {
+                assert!(one.width() > 40.0 && one.height() > 15.0, "{one} is too small to choose");
+                assert!(rects[index + 1..].iter().all(|other| !one.shrink(0.5).intersects(*other)), "Turn {turn}");
+            }
+        }
+    }
+}
+
+#[test]
 fn reduced_motion_never_moves() {
     let (lab, _) = Lab::demo();
     let report = lab.report();
@@ -343,7 +527,117 @@ fn frame_times_with_large_histories() {
         let mut window = Window::new(large, clock, false);
         let start = Instant::now();
         window.harness.run_steps(10);
-        println!("{tasks} tasks, {events} events: {:.1} ms a frame", start.elapsed().as_secs_f64() * 100.0);
+        let still = start.elapsed().as_secs_f64() * 100.0;
+        // Turn the brain in every frame, so nothing can be reused. Each test step draws one frame per event, so drag
+        // the brain with a single mouse movement each time. A click would count several frames as one.
+        let from = egui::pos2(300.0, 680.0);
+        window.harness.hover_at(from);
+        window.harness.step();
+        window.harness.drag_at(from);
+        window.harness.step();
+        let (mut turning, mut shapes) = (Vec::new(), Vec::new());
+        for step in 1..=40 {
+            let before = (button(&window, "Cortex, "), window.harness.ctx.cumulative_frame_nr());
+            window.harness.hover_at(from + vec2(step as f32 * 12.0, 0.0));
+            let start = Instant::now();
+            window.harness.step();
+            let frame = start.elapsed();
+            assert_eq!(window.harness.ctx.cumulative_frame_nr(), before.1 + 1);
+            assert!(step == 1 || button(&window, "Cortex, ") != before.0, "The brain must turn in every frame");
+            // The real app also turns its shapes into triangles for the graphics card.
+            let output = window.harness.output().shapes.clone();
+            let start = Instant::now();
+            let made = window.harness.ctx.tessellate(output, 1.0);
+            shapes.push((frame + start.elapsed()).as_secs_f64() * 1000.0);
+            assert!(!made.is_empty());
+            turning.push(frame.as_secs_f64() * 1000.0);
+        }
+        turning.sort_by(f64::total_cmp);
+        shapes.sort_by(f64::total_cmp);
+        println!(
+            "{tasks} tasks, {events} events: {still:.1} ms a frame; turning: {:.1} ms median, {:.1} ms slowest; \
+             with shapes: {:.1} ms median, {:.1} ms slowest",
+            turning[20], turning[39], shapes[20], shapes[39]
+        );
+    }
+}
+
+/// Turn a color into OKLab, where equal distances look about equally different. Also return its brightness.
+fn oklab(color: Color32) -> ([f64; 3], f64) {
+    let linear = |value: u8| {
+        let value = f64::from(value) / 255.0;
+        if value <= 0.04045 { value / 12.92 } else { ((value + 0.055) / 1.055).powf(2.4) }
+    };
+    let (r, g, b) = (linear(color.r()), linear(color.g()), linear(color.b()));
+    let l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b).cbrt();
+    let m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b).cbrt();
+    let s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b).cbrt();
+    let lab = [
+        0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+        1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+        0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+    ];
+    (lab, 0.2126 * r + 0.7152 * g + 0.0722 * b)
+}
+
+#[test]
+fn each_region_has_its_own_color() {
+    let contrast = |color| (oklab(color).1 + 0.05) / (oklab(BADGE).1 + 0.05);
+    for (index, (one, color, why)) in ICONS.into_iter().enumerate() {
+        assert!(why.len() > 20, "{one} needs a reason for its icon");
+        assert_eq!(tint(one, false), color);
+        assert!(contrast(color) >= 4.5, "{one} has {:.2}:1 contrast", contrast(color));
+        assert!(contrast(tint(one, true)) >= 3.0, "{one} has {:.2}:1 contrast when dim", contrast(tint(one, true)));
+        for (other, second, _) in &ICONS[index + 1..] {
+            let (a, b) = (oklab(color).0, oklab(*second).0);
+            let far = (0..3).map(|part| (a[part] - b[part]).powi(2)).sum::<f64>().sqrt() * 100.0;
+            assert!(far >= 4.0, "{one} and {other} are only {far:.1} apart");
+        }
+    }
+}
+
+#[test]
+fn each_region_has_its_own_icon() {
+    let registry: serde_json::Value = serde_json::from_str(include_str!("../../docs/ascension/registry.json")).unwrap();
+    for size in [22.0_f32, 40.0] {
+        let mut drawn: Vec<(String, Vec<bool>)> = Vec::new();
+        for region in registry["regions"].as_array().unwrap() {
+            let id = region["id"].as_str().unwrap().to_owned();
+            assert!(ICONS.iter().any(|(name, _, _)| *name == id), "{id} has no icon");
+            let name = id.clone();
+            let mut harness = Harness::builder().with_size(vec2(size + 16.0, size + 16.0)).build_ui(move |ui| {
+                let all = ui.ctx().content_rect();
+                ui.painter().rect_filled(all, 0.0, Color32::BLACK);
+                assert!(icon(ui.painter(), all.center(), size / 2.0, &name, Color32::WHITE), "{name} has no icon");
+            });
+            harness.run_steps(2);
+            let pixels: Vec<bool> = harness.render().unwrap().pixels().map(|pixel| pixel[0] > 96).collect();
+            assert!(pixels.iter().filter(|lit| **lit).count() > 30, "{id} is almost empty");
+            for (other, second) in &drawn {
+                let used = pixels.iter().zip(second).filter(|(a, b)| **a || **b).count();
+                let differ = pixels.iter().zip(second).filter(|(a, b)| a != b).count();
+                let share = differ as f32 / used as f32;
+                assert!(share >= 0.12, "{id} and {other} differ in only {share:.2} of their pixels at {size}");
+            }
+            drawn.push((id, pixels));
+        }
+        assert_eq!(drawn.len(), 24);
+    }
+    // Draw every icon at both sizes, so a person can check what each one looks like.
+    let mut harness = Harness::builder().with_size(vec2(1080.0, 420.0)).build_ui(|ui| {
+        ui.painter().rect_filled(ui.ctx().content_rect(), 0.0, BADGE);
+        for (index, (id, color, _)) in ICONS.into_iter().enumerate() {
+            let center = egui::pos2(70.0 + (index % 8) as f32 * 134.0, 45.0 + (index / 8) as f32 * 138.0);
+            icon(ui.painter(), center, 30.0, id, color);
+            icon(ui.painter(), center + vec2(54.0, -18.0), 11.0, id, color);
+            icon(ui.painter(), center + vec2(54.0, 10.0), 6.1, id, color);
+            let font = egui::FontId::proportional(14.0);
+            ui.painter().text(center + vec2(0.0, 50.0), egui::Align2::CENTER_CENTER, id, font, Color32::WHITE);
+        }
+    });
+    harness.run_steps(2);
+    if let Some(folder) = std::env::var_os("BRAIN_FRAMES") {
+        harness.render().unwrap().save(std::path::Path::new(&folder).join("50-icons.png")).unwrap();
     }
 }
 
