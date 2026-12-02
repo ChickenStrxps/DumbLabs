@@ -16,6 +16,24 @@ Start it from the DumbLabs checkout, so it can find the roadmap. To replay a hos
 `--github-run RUN_ID`. Building inside a synced folder such as OneDrive can be slow; set `CARGO_TARGET_DIR` to a local
 folder if needed.
 
+## Install and update
+
+To install a build that updates itself, publish it from a clean checkout:
+
+```sh
+python brain/publish.py
+```
+
+Publishing refuses if the `brain` folder has uncommitted changes, Clippy warns or a test fails. It installs the app in
+`%LOCALAPPDATA%\DumbLabs\BrainApp` (or `~/.local/share/DumbLabs/BrainApp`) with a record of its commit and SHA-256.
+Open the app from there once. After each later publish, every open installed window replaces itself with the new
+build within about 15 seconds of going untouched, and keeps its place, task, replay and camera. It never updates while
+you use it or while it is minimized.
+
+The app never downloads anything. It only starts the file in its own folder whose hash matches the record. If a new
+build fails to start or draw, the old window stays open, says the update failed and does not try that build again. A
+build run with `cargo run` never updates itself. The window shows its build's commit beside the region states.
+
 ## What it shows
 
 - **Tasks.** The left panel lists tasks, newest first. A child task sits under the task that started it.
@@ -82,3 +100,5 @@ provider scripts, do not appear.
   still be lost; each loss prints a recording error and never changes the tool's own result.
 - Live activity from another machine is tested locally but not yet over a real SSH connection.
 - Two overlapping runs in one region can hide that one of them is still running.
+- Updates cover one computer and one user account. Builds are not signed, so anyone who can write to your files can
+  replace the app, as they could without updates. Going back to an older build is not tested.
