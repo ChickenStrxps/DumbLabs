@@ -3,7 +3,7 @@
 use eframe::egui::{Pos2, Rect, Vec2, pos2, vec2};
 
 use crate::app::PLACES;
-use crate::solid::{self, Spot, anchors, at};
+use crate::solid::{self, Anchor, Spot, anchors, at};
 
 /// How far the camera is from the middle of the brain.
 const DISTANCE: f32 = 5.0;
@@ -20,7 +20,7 @@ pub struct Camera {
 
 impl Default for Camera {
     fn default() -> Self {
-        Self { yaw: 0.38, pitch: 0.20, zoom: 1.0, pan: Vec2::ZERO }
+        Self { yaw: 0.80, pitch: 0.30, zoom: 1.0, pan: Vec2::ZERO }
     }
 }
 
@@ -43,9 +43,18 @@ impl Camera {
         self.pan = (self.pan + by).clamp(Vec2::splat(-most), Vec2::splat(most));
     }
 
-    /// Which half of the brain faces the viewer: 1 for its left and -1 for its right.
-    pub fn side(&self) -> f32 {
-        if self.yaw.cos() >= 0.0 { 1.0 } else { -1.0 }
+    /// Turn until a region's point faces the viewer near the middle of the view. Keep the zoom.
+    pub fn face(&self, anchor: &Anchor) -> Self {
+        let out = anchor.out;
+        let yaw = (-out.x).atan2(out.z);
+        // Looking from straight above or below hides most of the brain.
+        let pitch = out.y.atan2(out.x.hypot(out.z)).clamp(-0.9, 0.9);
+        let mut found = Self { yaw, pitch, zoom: self.zoom, pan: Vec2::ZERO };
+        let turned = found.rotate(anchor.at);
+        let place = vec2(turned.x, -turned.y) * (nearness(turned) * self.zoom) - SPACE.center().to_vec2();
+        // Leave the point a little off center, so more of the brain stays in view.
+        found.slide((place * 0.4).clamp(Vec2::splat(-0.3), Vec2::splat(0.3)) - place);
+        found
     }
 
     /// Turn a point or direction the way the camera sees it. Larger Z is nearer.
@@ -53,6 +62,53 @@ impl Camera {
         let ((sy, cy), (sp, cp)) = (self.yaw.sin_cos(), self.pitch.sin_cos());
         let (x, z) = (spot.x * cy + spot.z * sy, spot.z * cy - spot.x * sy);
         at(x, spot.y * cp - z * sp, spot.y * sp + z * cp)
+    }
+}
+
+/// How much larger a turned point looks because it is nearer.
+fn nearness(turned: Spot) -> f32 {
+    DISTANCE / (DISTANCE - turned.z).max(0.5)
+}
+
+/// Moves a camera to a new view. It speeds up and slows down smoothly, even if its target changes on the way.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Glide {
+    target: Option<Camera>,
+    speed: [f32; 4],
+}
+
+impl Glide {
+    pub fn go(&mut self, target: Camera) {
+        self.target = Some(target);
+    }
+
+    pub fn stop(&mut self) {
+        *self = Self::default();
+    }
+
+    /// Move for this many seconds. Return whether the camera still has somewhere to go.
+    pub fn step(&mut self, camera: &mut Camera, seconds: f32) -> bool {
+        use std::f32::consts::{PI, TAU};
+        const PULL: f32 = 6.0;
+        let Some(target) = self.target else { return false };
+        let turn = (camera.yaw - target.yaw + PI).rem_euclid(TAU) - PI;
+        let pan = camera.pan - target.pan;
+        let mut away = [turn, camera.pitch - target.pitch, pan.x, pan.y];
+        let fade = (-PULL * seconds).exp();
+        for (away, speed) in away.iter_mut().zip(&mut self.speed) {
+            let change = (*speed + PULL * *away) * seconds;
+            *speed = (*speed - PULL * change) * fade;
+            *away = (*away + change) * fade;
+        }
+        if away.iter().chain(&self.speed).all(|value| value.abs() < 0.002) {
+            camera.turn(target.yaw - camera.yaw, target.pitch - camera.pitch);
+            camera.pan = target.pan;
+            self.stop();
+            return false;
+        }
+        camera.turn(target.yaw + away[0] - camera.yaw, target.pitch + away[1] - camera.pitch);
+        camera.pan = target.pan + vec2(away[2], away[3]);
+        true
     }
 }
 
@@ -74,7 +130,7 @@ impl Scene {
 
     /// Put an already turned point on the screen. Also say how large things look there.
     pub fn flatten(&self, turned: Spot) -> (Pos2, f32) {
-        let size = DISTANCE / (DISTANCE - turned.z).max(0.5);
+        let size = nearness(turned);
         (self.middle + vec2(turned.x, -turned.y) * (size * self.scale), size)
     }
 
@@ -82,14 +138,14 @@ impl Scene {
         self.flatten(self.camera.rotate(spot)).0
     }
 
-    /// Place each region's resting prompt near its point on the brain. `side` is the half that faces the viewer.
-    pub fn prompts(&self, area: Rect, side: f32) -> Vec<Rect> {
+    /// Place each region's resting prompt near its point on the brain.
+    pub fn prompts(&self, area: Rect) -> Vec<Rect> {
         let limits = room(area);
         let size = rest(limits) * self.camera.zoom.sqrt();
         let mut found: Vec<Rect> = anchors()
             .iter()
             .map(|anchor| {
-                let (point, near) = self.flatten(self.camera.rotate(anchor.at.side(side)));
+                let (point, near) = self.flatten(self.camera.rotate(anchor.at));
                 let size = size * near.powf(0.6);
                 // Float above the point, so it stays visible.
                 Rect::from_center_size(point - vec2(0.0, size.y / 2.0 + 8.0), size)
@@ -167,7 +223,7 @@ pub fn keep(rect: Rect, limits: Rect, corner: Rect) -> Rect {
 
 /// A resting prompt's size.
 fn rest(limits: Rect) -> Vec2 {
-    let width = (limits.width() * 0.107).min(limits.height() * 0.138).clamp(60.0, 120.0);
+    let width = (limits.width() * 0.107).min(limits.height() * 0.146).clamp(60.0, 120.0);
     vec2(width, width * 0.4)
 }
 
@@ -205,6 +261,6 @@ pub fn number(id: &str) -> Option<usize> {
 }
 
 /// Curve over the brain from one region's point to another's.
-pub fn arc(from: usize, to: usize, side: f32) -> Vec<Spot> {
-    solid::path(from, to).iter().map(|spot| spot.side(side)).collect()
+pub fn arc(from: usize, to: usize) -> &'static [Spot] {
+    solid::path(from, to)
 }

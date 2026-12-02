@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use darvis_brain::app::{PLACES, flat_layout};
 use darvis_brain::icons;
 use darvis_brain::solid::{anchors, at, brain};
-use darvis_brain::space::{Camera, Scene, arc, grow, inset, reach, room};
+use darvis_brain::space::{Camera, Glide, Scene, arc, grow, inset, reach, room};
 use eframe::egui::{Rect, pos2, vec2};
 
 /// The space beside the side panels at 1440x900 and at 900x600, with and without a warning.
@@ -93,7 +93,7 @@ fn resting_prompts_never_overlap_or_leave_the_view_at_any_angle() {
             cameras.extend([-1.35, -0.6, 0.2, 0.8, 1.35].map(|pitch| turned(yaw as f32 * std::f32::consts::FRAC_PI_8, pitch)));
         }
         for camera in cameras {
-            let prompts = Scene::new(camera, room(area)).prompts(area, camera.side());
+            let prompts = Scene::new(camera, room(area)).prompts(area);
             assert_eq!(prompts.len(), 24);
             for (index, a) in prompts.iter().enumerate() {
                 let one = PLACES[index].0;
@@ -117,7 +117,7 @@ fn resting_prompts_never_overlap_or_leave_the_view_at_any_angle() {
 fn icons_are_large_enough_to_recognize() {
     for (area, least) in areas().into_iter().zip([20.0, 20.0, 12.0, 12.0]) {
         let camera = Camera::default();
-        let prompts = Scene::new(camera, room(area)).prompts(area, camera.side());
+        let prompts = Scene::new(camera, room(area)).prompts(area);
         for rect in prompts.iter().chain(&flat_layout(area)[..24]) {
             let wide = icons::reach(rect.height()) * 2.0;
             assert!(wide >= least, "An icon is {wide} points wide in {rect}, and must be {least}");
@@ -133,7 +133,7 @@ fn prompts_grow_smoothly_as_the_cursor_gets_closer() {
         assert_eq!((sizes[0], sizes[200]), (1.0, 0.0));
         assert!(sizes.windows(2).all(|pair| pair[0] >= pair[1] && pair[0] - pair[1] < 0.03));
         let camera = Camera::default();
-        for rest in Scene::new(camera, limits).prompts(area, camera.side()) {
+        for rest in Scene::new(camera, limits).prompts(area) {
             assert_eq!(grow(rest, 0.0, limits, corner), rest);
             let full = grow(rest, 1.0, limits, corner);
             assert!(full.width() > rest.width() * 1.7 && full.height() > rest.height() * 1.7);
@@ -148,7 +148,7 @@ fn connections_curve_over_the_surface() {
     let solid = brain(false);
     for (from, (one, _, _)) in PLACES.iter().enumerate() {
         for (to, (other, _, _)) in PLACES.iter().enumerate().filter(|(to, _)| *to != from) {
-            let line = arc(from, to, 1.0);
+            let line = arc(from, to);
             assert!((line[0] - anchors()[from].at).length() < 0.001);
             assert!((line[line.len() - 1] - anchors()[to].at).length() < 0.001);
             for three in line.windows(3) {
@@ -178,7 +178,7 @@ fn the_camera_turns_all_the_way_around_and_stays_within_limits() {
     for _ in 0..8 {
         camera.turn(std::f32::consts::FRAC_PI_4, 0.0);
         assert!(place(camera).distance(place(start)) > 1.0 || (camera.yaw - start.yaw).abs() < 0.001);
-        sides.insert(camera.side() as i32);
+        sides.insert(camera.yaw.cos() >= 0.0);
     }
     assert!((camera.yaw - start.yaw).abs() < 0.001, "Eight eighths of a turn must end where they started");
     assert_eq!(sides.len(), 2, "Both halves must face the viewer during a full turn");
@@ -188,11 +188,84 @@ fn the_camera_turns_all_the_way_around_and_stays_within_limits() {
         camera.slide(vec2(50.0, 50.0));
     }
     assert!(camera.pitch < std::f32::consts::FRAC_PI_2, "The brain must never turn upside down");
-    for rect in Scene::new(camera, area).prompts(area, camera.side()) {
+    for rect in Scene::new(camera, area).prompts(area) {
         assert!(rect.is_finite() && rect.width() > 1.0);
     }
     for _ in 0..100 {
         camera.zoom(0.1);
     }
     assert!(Scene::new(camera, area).scale > 1.0);
+}
+
+#[test]
+fn the_camera_reaches_every_region_from_every_angle_in_time() {
+    use std::f32::consts::{FRAC_PI_4, PI, TAU};
+    for (number, (id, _, _)) in PLACES.iter().enumerate() {
+        let anchor = &anchors()[number];
+        for yaw in -4..4 {
+            for pitch in [-1.35, 0.0, 1.35] {
+                for zoom in [0.5, 1.0, 4.0] {
+                    let mut camera = turned(yaw as f32 * FRAC_PI_4 + 0.1, pitch);
+                    camera.zoom(zoom);
+                    camera.slide(vec2(0.5, -0.4));
+                    let (start, target) = (camera, camera.face(anchor));
+                    let short = (target.yaw - start.yaw + PI).rem_euclid(TAU) - PI;
+                    let mut glide = Glide::default();
+                    glide.go(target);
+                    let mut total = 0.0;
+                    for _ in 0..90 {
+                        let before = camera.yaw;
+                        glide.step(&mut camera, 1.0 / 60.0);
+                        total += (camera.yaw - before + PI).rem_euclid(TAU) - PI;
+                    }
+                    assert_eq!(camera.zoom, start.zoom);
+                    assert!((total - short).abs() < 0.05, "{id}: turned {total}, not {short}");
+                    assert!(camera.rotate(anchor.out).z > 0.3, "{id} does not face the viewer");
+                    for area in areas() {
+                        let (scene, limits) = (Scene::new(camera, room(area)), room(area));
+                        let off = scene.place(anchor.at) - limits.center();
+                        let part = (off / (limits.size() / 2.0)).abs();
+                        assert!(part.x.max(part.y) < 0.5, "{id} is {part} of the way to the edge of {area:?}, zoom {zoom}");
+                        // Finding room for every prompt is slow, so check the prompts from fewer angles.
+                        if yaw == 1 && pitch == 0.0 {
+                            let prompt = scene.prompts(area)[number];
+                            assert!(limits.expand(0.5).contains_rect(prompt), "{id}'s prompt leaves {area:?}, zoom {zoom}");
+                            assert!(!prompt.intersects(inset(area)), "{id}'s prompt is under the small view");
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_new_target_never_makes_the_camera_jump() {
+    let far = |a: Camera, b: Camera| {
+        use std::f32::consts::{PI, TAU};
+        let turn = (b.yaw - a.yaw + PI).rem_euclid(TAU) - PI;
+        vec2(turn, b.pitch - a.pitch).length().max((b.pan - a.pan).length())
+    };
+    let mut camera = Camera::default();
+    let mut glide = Glide::default();
+    let mut last = 0.0_f32;
+    for frame in 0..600 {
+        // A new region runs every 0.2 seconds, sometimes on the other side of the brain.
+        if frame % 12 == 0 && frame < 480 {
+            glide.go(camera.face(&anchors()[frame / 12 * 7 % 24]));
+        }
+        let before = camera;
+        let moving = glide.step(&mut camera, 1.0 / 60.0);
+        let moved = far(before, camera);
+        assert!(moved < 0.16, "The camera jumped by {moved}");
+        assert!((moved - last).abs() < 0.05, "The camera's speed jumped from {last} to {moved}");
+        last = moved;
+        if frame == 599 {
+            assert!(!moving, "The camera must stop");
+            assert_eq!(camera, camera.face(&anchors()[39 * 7 % 24]));
+        }
+    }
+    let still = camera;
+    assert!(!glide.step(&mut camera, 1.0));
+    assert_eq!(camera, still);
 }

@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::ops::{Add, Mul, Sub};
 use std::sync::OnceLock;
 
+use crate::anatomy::{Lobe, part};
 use crate::app::PLACES;
 
 /// A point or direction. X runs from the front of the brain (negative) to the back, Y is up and Z is to its left.
@@ -60,7 +61,7 @@ impl Spot {
         )
     }
 
-    /// The same place on the other half of the brain, or partway there.
+    /// The same place, or the matching place on the other half if `side` is -1.
     pub fn side(self, side: f32) -> Self {
         at(self.x, self.y, self.z * side)
     }
@@ -80,11 +81,13 @@ pub struct Solid {
     pub beside: Vec<[u32; 3]>,
 }
 
-/// Where a region joins the brain's left half, and which way the surface faces there.
+/// Where a region reaches the brain's surface, and which way the surface faces there.
 #[derive(Clone, Copy)]
 pub struct Anchor {
     pub at: Spot,
     pub out: Spot,
+    /// The real place inside the brain, for a deep part.
+    pub core: Option<Spot>,
 }
 
 /// The detailed brain, or a simpler one for the small view.
@@ -98,55 +101,108 @@ pub fn brain(small: bool) -> &'static Solid {
 pub fn anchors() -> &'static [Anchor; 24] {
     static FOUND: OnceLock<[Anchor; 24]> = OnceLock::new();
     FOUND.get_or_init(|| {
-        PLACES.map(|(_, x, y)| {
-            let (x, y) = ((x - 0.52) * 2.0, (0.42 - y) * 2.0);
-            let below = x > 0.25 && y < -0.35;
-            let center = if below { CEREBELLUM.0 } else { CENTER };
-            // Start at the region's place in the side view. If that misses the brain, move inward until it hits.
-            let hit = (0..=20).find_map(|step| {
-                let part = step as f32 / 20.0;
-                let (x, y) = (x + (center.x - x) * part, y + (center.y - y) * part);
-                let depth = |step: i32| 1.2 - step as f32 * 0.01;
-                let inside = |z: f32| if below { cerebellum(at(x, y, z)) } else { half(at(x, y, z)) } < 0.0;
-                (0..110).map(depth).find(|z| inside(*z)).map(|z| at(x, y, z))
-            });
-            let found = hit.unwrap_or(center);
-            let shape = |point: Spot| if below { cerebellum(point) } else { half(point) };
+        PLACES.map(|(id, _, _)| {
+            let part = part(id).expect("every region has a part");
+            let shape = match part.lobe {
+                Lobe::Cerebellum => cerebellum,
+                Lobe::Brainstem => stem,
+                _ => half,
+            };
+            let (from, way) = match part.core {
+                Some(core) => (core, part.toward.unit()),
+                None => {
+                    let middle = if part.lobe == Lobe::Cerebellum { CEREBELLUM.0 } else { CENTER };
+                    (middle, (part.toward - middle).unit())
+                }
+            };
+            let found = surface(from, way, shape);
             let slope = |by: Spot| shape(found + by) - shape(found - by);
             let out = at(slope(at(0.01, 0.0, 0.0)), slope(at(0.0, 0.01, 0.0)), slope(at(0.0, 0.0, 0.01))).unit();
-            Anchor { at: found, out }
+            Anchor { at: found.side(part.side), out: out.side(part.side), core: part.core.map(|core| core.side(part.side)) }
         })
     })
 }
 
-/// A curve just above the brain's left half, from one region's point to another's.
+/// Whether a point is inside the brain.
+pub fn inside(point: Spot) -> bool {
+    let left = point.side(if point.z < 0.0 { -1.0 } else { 1.0 });
+    half(left) < 0.0 || cerebellum(point) < 0.0 || stem(point) < 0.0
+}
+
+/// The whole brain, with the gaps between its parts filled in so that lines can cross them.
+fn whole(point: Spot) -> f32 {
+    let halves = join(half(point), half(point.side(-1.0)), 0.16);
+    join(join(halves, cerebellum(point), 0.45), stem(point), 0.20)
+}
+
+/// A curve just above the brain, from one region's point to another's.
 pub fn path(from: usize, to: usize) -> &'static [Spot] {
     static FOUND: [[OnceLock<Vec<Spot>>; 24]; 24] = [const { [const { OnceLock::new() }; 24] }; 24];
     FOUND[from][to].get_or_init(|| {
-        let middle = at(0.04, -0.06, 0.04);
+        let middle = at(0.04, -0.06, 0.0);
         let (a, b) = (anchors()[from].at - middle, anchors()[to].at - middle);
-        // Smooth the crease between the two parts, so lines cross it gently.
-        let whole = |point: Spot| join(half(point), cerebellum(point), 0.45);
         let far = |way: Spot| (surface(middle, way, whole) - middle).length();
-        let (start, end) = (a.length() - far(a.unit()), b.length() - far(b.unit()));
         let lift = 0.015 + (b - a).length() * 0.035;
-        let mut line: Vec<Spot> = (0..=32)
+        // Points on opposite sides have no single shortest way around, so lean the way the line already goes: usually
+        // over the top or underneath.
+        let (between, across) = (a.unit() + b.unit(), (b.unit() - a.unit()).unit());
+        let hint = if across.y.abs() > 0.8 { at(0.0, 0.0, 1.0) } else { at(0.0, 1.0, 0.0) };
+        let lean = (hint - across * across.dot(hint)).unit() * (1.2 - between.length()).max(0.0);
+        let lean = if between.dot(lean) < 0.0 { lean * -1.0 } else { lean };
+        let ways: Vec<Spot> = (0..=128)
             .map(|step| {
-                let part = step as f32 / 32.0;
-                let way = (a * (1.0 - part) + b * part).unit();
-                let ends = start + (end - start) * part;
-                middle + way * (far(way) + ends + (part * std::f32::consts::PI).sin() * lift)
+                let part = step as f32 / 128.0;
+                (a.unit() * (1.0 - part) + b.unit() * part + lean * (part * std::f32::consts::PI).sin()).unit()
             })
             .collect();
-        // Soften the bends that are left, but keep both ends in place.
-        for _ in 0..24 {
+        let edge: Vec<f32> = ways.iter().map(|way| far(*way)).collect();
+        // Clear every bump nearby before smoothing, so the line never cuts through one.
+        let mut high: Vec<f32> = (0..=128_usize)
+            .map(|step| edge[step.saturating_sub(6)..=(step + 6).min(128)].iter().copied().fold(0.0, f32::max))
+            .collect();
+        for _ in 0..40 {
+            let before = high.clone();
+            for step in 0..=128_usize {
+                let (last, next) = (before[step.saturating_sub(1)], before[(step + 1).min(128)]);
+                high[step] = before[step] * 0.5 + (last + next) * 0.25;
+            }
+        }
+        let (start, end) = (a.length() - high[0], b.length() - high[128]);
+        let mut line: Vec<Spot> = (0..=128)
+            .map(|step| {
+                let part = step as f32 / 128.0;
+                let over = (part * std::f32::consts::PI).sin();
+                // Each end's own height only matters close to it.
+                let ends = start * (1.0 - part).powi(4) + end * part.powi(4);
+                middle + ways[step] * (high[step] + ends + over * lift)
+            })
+            .collect();
+        // Soften the bends, but keep both ends in place.
+        for _ in 0..200 {
             let before = line.clone();
-            for step in 1..32 {
+            for step in 1..128 {
                 line[step] = before[step] * 0.5 + (before[step - 1] + before[step + 1]) * 0.25;
             }
         }
-        line
+        even(&line)
     })
+}
+
+/// Split a line into 32 parts of equal length.
+fn even(line: &[Spot]) -> Vec<Spot> {
+    let mut along = vec![0.0];
+    for pair in line.windows(2) {
+        along.push(along[along.len() - 1] + (pair[1] - pair[0]).length());
+    }
+    let total = along[along.len() - 1];
+    (0..=32)
+        .map(|step| {
+            let want = total * step as f32 / 32.0;
+            let next = along.partition_point(|far| *far < want).clamp(1, line.len() - 1);
+            let part = (want - along[next - 1]) / (along[next] - along[next - 1]).max(1e-6);
+            line[next - 1] + (line[next] - line[next - 1]) * part.clamp(0.0, 1.0)
+        })
+        .collect()
 }
 
 /// The middle of the left half.
@@ -181,6 +237,17 @@ fn half(point: Spot) -> f32 {
 
 fn cerebellum(point: Spot) -> f32 {
     round(point, CEREBELLUM.0, CEREBELLUM.1)
+}
+
+fn stem(point: Spot) -> f32 {
+    let part = ((point.y + 0.98) / 0.78).clamp(0.0, 1.0);
+    let middle = at(0.30 - 0.16 * part, -0.98 + 0.78 * part, 0.0);
+    (point - middle).length() - stem_width(part)
+}
+
+/// The stem narrows toward the bottom and has a bulge.
+fn stem_width(part: f32) -> f32 {
+    0.085 + 0.045 * part + 0.04 * (-((part - 0.62) / 0.14).powi(2)).exp()
 }
 
 fn noise(point: Spot) -> f32 {
@@ -246,9 +313,9 @@ fn build(detail: usize) -> Solid {
         (smooth - way * (fold * 0.013 + dip * 0.05), (fold * 0.75).max(dip))
     });
     ball(&mut solid, detail / 2, false, |way| {
-        // Stretch a ball into a stem that narrows, curves back and has a bulge.
+        // Stretch a ball into a stem that curves back.
         let part = (way.y + 1.0) / 2.0;
-        let wide = 0.085 + 0.045 * part + 0.04 * (-((part - 0.62) / 0.14).powi(2)).exp();
+        let wide = stem_width(part);
         let ring = (1.0 - way.y.powi(6)).max(0.0).sqrt();
         let flat = at(way.x, 0.0, way.z).unit() * (ring * wide);
         (at(0.30 - 0.16 * part, -0.98 + 0.78 * part, 0.0) + flat, 0.0)

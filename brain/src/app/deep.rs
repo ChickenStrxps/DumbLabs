@@ -1,7 +1,7 @@
 //! The 3D view: a solid brain with a flat prompt for each region.
 
 use super::*;
-use crate::solid::{self, Anchor, anchors, at};
+use crate::solid::{Anchor, anchors, at};
 
 /// A brain that is ready to draw, and what it was drawn for.
 #[derive(Default)]
@@ -34,17 +34,21 @@ impl App {
             if canvas.dragged_by(PointerButton::Primary) {
                 let by = canvas.drag_delta() * 0.008;
                 self.camera.turn(by.x, by.y);
+                self.steer(ui);
             } else if turning {
                 let scale = Scene::new(self.camera, room).scale / self.camera.zoom;
                 self.camera.slide(canvas.drag_delta() / scale);
+                self.steer(ui);
             }
             if canvas.double_clicked() {
                 self.camera = Camera::default();
+                self.steer(ui);
             }
             if ui.rect_contains_pointer(area) {
                 let (scroll, pinch) = ui.input(|input| (input.smooth_scroll_delta().y, input.zoom_delta()));
                 if scroll != 0.0 || pinch != 1.0 {
                     self.camera.zoom((scroll * 0.002).exp() * pinch);
+                    self.steer(ui);
                 }
             }
         }
@@ -56,25 +60,21 @@ impl App {
             .collect();
         self.surface(ui, &scene, room, shown, &glow, small);
 
-        // Each region covers both halves, so its prompt moves to whichever half faces the viewer.
-        let left = self.camera.side() > 0.0;
-        let side = if self.reduced {
-            self.camera.side()
-        } else {
-            ui.ctx().animate_bool_with_time(egui::Id::unique(("brain side", small)), left, 0.35) * 2.0 - 1.0
-        };
-        self.wires(ui, &scene, shown, side, time);
+        self.wires(ui, &scene, shown, time);
         if small {
             for (number, (id, _, _)) in PLACES.iter().enumerate() {
                 let Some(look) = shown.looks.get(id) else { continue };
-                let (point, size) = (scene.place(anchors()[number].at.side(side)), room.width() / 48.0);
-                let edge = if self.region.as_deref() == Some(*id) { TEXT } else { color(look.shown) };
+                let anchor = &anchors()[number];
+                let (point, size) = (scene.place(anchor.at), room.width() / 48.0);
+                // Points on the far side are fainter.
+                let tone = color(look.shown).gamma_multiply(if self.seen(anchor) { 1.0 } else { 0.45 });
+                let edge = if self.region.as_deref() == Some(*id) { TEXT } else { tone };
                 ui.painter().circle(point, size, PANEL, Stroke::new(1.0, edge));
-                mark(ui.painter(), point, size * 0.55, look.shown, color(look.shown));
+                mark(ui.painter(), point, size * 0.55, look.shown, tone);
             }
             return;
         }
-        self.prompts(ui, &scene, area, shown, side, &glow, turning);
+        self.prompts(ui, &scene, area, shown, &glow, turning);
         self.controls(ui, area);
     }
 
@@ -97,7 +97,12 @@ impl App {
         ui.painter().add(Shape::mesh(Arc::clone(&drawn.mesh)));
     }
 
-    fn wires(&self, ui: &Ui, scene: &Scene, shown: Scenery, side: f32, time: f64) {
+    /// Whether a region's point is on a part that faces the viewer.
+    fn seen(&self, anchor: &Anchor) -> bool {
+        self.camera.rotate(anchor.out).z > -0.05
+    }
+
+    fn wires(&self, ui: &Ui, scene: &Scene, shown: Scenery, time: f64) {
         let Scenery { looks, path, next, mode, now } = shown;
         let thick = (scene.scale / self.camera.zoom / 330.0).clamp(0.45, 1.3);
         let order = self.brain.order(mode);
@@ -110,9 +115,9 @@ impl App {
                 Wire::Newest => (color(Shown::Running), 3.0),
                 Wire::Next => (NEXT, 2.0),
             };
-            let line: Vec<(Pos2, f32)> = space::arc(from, end, side)
-                .into_iter()
-                .map(|spot| {
+            let line: Vec<(Pos2, f32)> = space::arc(from, end)
+                .iter()
+                .map(|&spot| {
                     // Fade the parts that curve behind the brain.
                     let out = at(spot.x / 0.64, spot.y / 0.4, spot.z / 0.36).unit();
                     let facing = ((self.camera.rotate(out).z + 0.35) / 0.35).clamp(0.12, 1.0);
@@ -121,8 +126,11 @@ impl App {
                 .collect();
             let points: Vec<Pos2> = line.iter().map(|(point, _)| *point).collect();
             if kind == Wire::Newest {
+                // Only glow where the line is in front. Short pieces would overlap, so draw each visible part as one line.
                 let halo = Stroke::new(9.0 * thick, tone.gamma_multiply(0.22));
-                ui.painter().add(Shape::line(points.clone(), halo));
+                for part in line.split(|(_, facing)| *facing < 0.6).filter(|part| part.len() > 1) {
+                    ui.painter().add(Shape::line(part.iter().map(|(point, _)| *point).collect(), halo));
+                }
             }
             let stroke = Stroke::new(width * thick, tone);
             if matches!(kind, Wire::Build | Wire::Next) {
@@ -145,6 +153,7 @@ impl App {
                 let way = (points[21] - points[19]).normalized();
                 let (tip, across) = (points[20] + way * 4.0 * thick, way.rot90() * 4.5 * thick);
                 let back = tip - way * 9.0 * thick;
+                let tone = tone.gamma_multiply(line[20].1);
                 ui.painter().add(Shape::convex_polygon(vec![tip, back + across, back - across], tone, Stroke::NONE));
             }
             let fresh = looks.get(to).and_then(|look| look.lit).is_some_and(|lit| now - lit < GLOW);
@@ -175,19 +184,17 @@ impl App {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn prompts(
         &mut self,
         ui: &Ui,
         scene: &Scene,
         area: Rect,
         shown: Scenery,
-        side: f32,
         glow: &[f32],
         turning: bool,
     ) {
         let (limits, corner) = (space::room(area), space::inset(area).expand(4.0));
-        let rests = scene.prompts(area, side);
+        let rests = scene.prompts(area);
         let pointer = ui
             .input(|input| input.pointer.hover_pos())
             .filter(|point| !turning && limits.contains(*point) && !corner.contains(*point) && ui.rect_contains_pointer(area));
@@ -224,7 +231,7 @@ impl App {
         found.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)).then(a.2.total_cmp(&b.2)));
         for (_, _, _, number, rect, _) in &found {
             let (id, _, _) = PLACES[*number];
-            self.stem(ui, scene, &anchors()[*number], side, *rect, color(shown.looks[id].shown));
+            self.stem(ui, scene, &anchors()[*number], *rect, color(shown.looks[id].shown));
         }
         for (_, _, amount, number, rect, focus) in found {
             let (id, _, _) = PLACES[number];
@@ -234,11 +241,18 @@ impl App {
     }
 
     /// Join a prompt to its point on the brain.
-    fn stem(&self, ui: &Ui, scene: &Scene, anchor: &Anchor, side: f32, rect: Rect, tone: Color32) {
-        let point = scene.place(anchor.at.side(side));
+    fn stem(&self, ui: &Ui, scene: &Scene, anchor: &Anchor, rect: Rect, tone: Color32) {
+        let point = scene.place(anchor.at);
         let end = rect.clamp(point);
-        let seen = self.camera.rotate(anchor.out.side(side)).z > -0.05;
+        let seen = self.seen(anchor);
         let tone = if seen { tone } else { tone.gamma_multiply(0.45) };
+        if let Some(core) = anchor.core {
+            // Show where a deep part really is.
+            let core = scene.place(core);
+            ui.painter().extend(Shape::dashed_line(&[point, core], Stroke::new(1.2, tone.gamma_multiply(0.8)), 3.0, 3.0));
+            ui.painter().circle(core, 4.4, tone.gamma_multiply(0.25), Stroke::new(1.2, tone));
+            ui.painter().circle_filled(core, 1.6, tone);
+        }
         ui.painter().line_segment([point, end], Stroke::new(1.3, tone.gamma_multiply(0.8)));
         // A hollow dot means the point is on a part that faces away.
         ui.painter().circle(point, 3.4, if seen { tone } else { BACK }, Stroke::new(1.2, if seen { BACK } else { tone }));
@@ -263,10 +277,8 @@ fn shade(scene: &Scene, camera: Camera, lights: &[Light], small: bool) -> Mesh {
             29.0 + 116.0 * light + shine + rim * 34.0,
             54.0 + 150.0 * light + shine + rim * 70.0,
         ];
-        // A region's glow covers both halves.
-        let place = corner.at.side(if corner.at.z < 0.0 { -1.0 } else { 1.0 });
         for (number, bright, hue) in lights {
-            let far = (place - anchors()[*number].at).length() / 0.17;
+            let far = (corner.at - anchors()[*number].at).length() / 0.17;
             if far < 2.4 {
                 let part = (-far * far).exp() * f32::from(*bright) / 64.0;
                 let hue = [hue.r(), hue.g(), hue.b()];
@@ -367,6 +379,9 @@ fn draw_prompt(ui: &Ui, rect: Rect, names: (&str, &str), look: &Look, size: (f32
     if look.next {
         let high = (unit * 0.30).min(15.0);
         let tag = Rect::from_center_size(rect.right_top() + vec2(-high * 1.5, 0.0), vec2(high * 2.6, high));
+        // A prompt at the top edge needs a little of the panel's margin for its tag.
+        let mut painter = painter.clone();
+        painter.set_clip_rect(ui.clip_rect().expand(8.0));
         painter.rect_filled(tag, 4.0, NEXT);
         painter.text(tag.center(), Align2::CENTER_CENTER, "NEXT", FontId::proportional(high * 0.75), BACK);
     }

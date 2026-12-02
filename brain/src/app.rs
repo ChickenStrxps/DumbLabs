@@ -11,14 +11,18 @@ use eframe::egui::{
 };
 use serde_json::Value;
 
+use crate::anatomy::part;
 use crate::icons::{self, icon, tint};
 use crate::model::{Brain, Look, Proof, Shown, UNKNOWN_AFTER, family, latest};
-use crate::space::{self, Camera, Scene};
+use crate::space::{self, Camera, Glide, Scene};
+use crate::solid;
 use crate::store::{Event, Instance, Link, Report, Source, State};
 
 /// How long a region keeps glowing after it finishes.
 const GLOW: i64 = 8_000;
 const PER_EVENT: f64 = 0.7;
+/// How long after someone moves the camera before it can follow the flow again, in seconds.
+const HANDS_OFF: f64 = 5.0;
 
 const BACK: Color32 = Color32::from_rgb(10, 13, 20);
 const PANEL: Color32 = Color32::from_rgb(15, 19, 28);
@@ -31,7 +35,7 @@ const NEXT: Color32 = Color32::from_rgb(196, 164, 255);
 /// A card's width and height beside the brain's own width of about 1.
 pub const CARD_SIZE: (f32, f32) = (0.117, 0.052);
 
-/// Each region's place in a brain seen from the left, with the front on the left.
+/// Each region's place in the 2D view, which groups them by branch. The 3D view uses `anatomy`.
 #[rustfmt::skip]
 pub const PLACES: [(&str, f32, f32); 24] = [
     ("Telos", 0.165, 0.305), ("Odyssey", 0.165, 0.385), ("Kairos", 0.205, 0.465),
@@ -106,10 +110,30 @@ pub struct App {
     /// The 2D view is the large one.
     flat: bool,
     camera: Camera,
+    /// Turn the 3D view to each region as it runs.
+    flow: bool,
+    glide: Glide,
+    /// When someone last moved the camera.
+    steered: f64,
+    /// The newest activity that the camera has already reacted to, once a report has arrived.
+    reacted: Option<Reacted>,
+    loaded: bool,
+    /// Whether a report arrived in this frame.
+    fresh: bool,
     /// The large and small solid brains.
     drawn: [deep::Drawn; 2],
     reduced: bool,
     clock: fn() -> i64,
+}
+
+/// The newest activity in a task.
+#[derive(PartialEq)]
+struct Reacted {
+    task: Option<(Source, String)>,
+    /// The newest run's place and time, even during replay.
+    run: Option<(usize, i64)>,
+    /// The newest start, end or failure that replay shows.
+    step: Option<usize>,
 }
 
 /// What both views show.
@@ -152,6 +176,12 @@ impl App {
             links: false,
             flat: false,
             camera: Camera::default(),
+            flow: true,
+            glide: Glide::default(),
+            steered: f64::NEG_INFINITY,
+            reacted: None,
+            loaded: false,
+            fresh: false,
             drawn: Default::default(),
             reduced,
             clock,
@@ -161,6 +191,10 @@ impl App {
     pub fn selected(&self) -> Option<&Arc<Instance>> {
         let (source, id) = self.selected.as_ref()?;
         self.report.instances.iter().find(|found| found.source == *source && found.id == *id)
+    }
+
+    pub fn camera(&self) -> Camera {
+        self.camera
     }
 
     /// How many events are on screen.
@@ -176,6 +210,8 @@ impl App {
         };
         if let Some(report) = report {
             self.report = report;
+            self.loaded = true;
+            self.fresh = true;
         }
         if let Some(roadmap) = roadmap {
             Arc::make_mut(&mut self.brain).apply(&roadmap);
@@ -218,6 +254,46 @@ impl App {
             self.moved = time;
         }
         ui.ctx().request_repaint_after(Duration::from_millis(50));
+    }
+
+    /// Someone moved the camera, so stop following the flow for now.
+    fn steer(&mut self, ui: &Ui) {
+        self.glide.stop();
+        self.steered = ui.input(|input| input.time);
+    }
+
+    /// Turn the camera to a region when it runs or when replay reaches it. Nothing else moves the camera.
+    fn pursue(&mut self, ui: &Ui, found: Option<&Instance>, moment: i64) {
+        let all = found.map_or(&[][..], |found| &found.events);
+        let replay = self.shown.is_some();
+        let now = Reacted {
+            task: found.map(|found| (found.source.clone(), found.id.clone())),
+            run: all.iter().rposition(|event| event.state == State::Working).map(|run| (run, all[run].at)),
+            step: if replay { all[..self.visible()].iter().rposition(|event| event.state.is_run()) } else { None },
+        };
+        let (time, seconds) = ui.input(|input| (input.time, input.stable_dt.min(0.1)));
+        if let Some(before) = &self.reacted {
+            let same = now.task == before.task;
+            let hit = if replay {
+                now.step.filter(|step| same && before.step != Some(*step))
+            } else {
+                // Choosing a task is not activity, so only a new report counts. Its older activity does not.
+                let new = |run: &(usize, i64)| self.fresh && !(same && before.run == Some(*run)) && moment - run.1 < GLOW;
+                now.run.filter(new).map(|run| run.0)
+            };
+            let target = hit.and_then(|event| space::number(&all[event].region));
+            if let Some(number) = target.filter(|_| self.flow && time - self.steered >= HANDS_OFF) {
+                self.glide.go(self.camera.face(&solid::anchors()[number]));
+            }
+        }
+        self.fresh = false;
+        if self.loaded {
+            self.reacted = Some(now);
+        }
+        // With reduced motion, go straight there.
+        if self.glide.step(&mut self.camera, if self.reduced { 60.0 } else { seconds }) {
+            ui.ctx().request_repaint();
+        }
     }
 
     fn keys(&mut self, ui: &Ui, total: usize) {
@@ -270,6 +346,9 @@ impl App {
             if ui.checkbox(&mut self.follow, "Follow newest activity").changed() && self.follow {
                 self.shown = None;
                 self.playing = false;
+            }
+            if ui.checkbox(&mut self.flow, "Follow the flow").changed() {
+                self.glide.stop();
             }
             ui.checkbox(&mut self.links, "Build order");
             ui.checkbox(&mut self.reduced, "Reduce motion");
@@ -415,6 +494,10 @@ impl App {
             });
             ui.label(RichText::new(format!("{} branch, {}", region.branch, region.state)).color(SOFT));
             ui.label(&region.objective);
+            if let Some(part) = part(&region.id) {
+                let text = format!("Brain part: {}. {}", part.name, part.why);
+                ui.label(RichText::new(text).size(12.0).color(SOFT));
+            }
             if !region.requires.is_empty() {
                 let text = format!("Must be built first: {}", region.requires.join(", "));
                 ui.label(RichText::new(text).size(12.0).color(SOFT));
@@ -627,13 +710,15 @@ impl App {
                     if button.on_hover_text(name).clicked() {
                         self.camera.turn(yaw, pitch);
                         self.camera.zoom(zoom);
+                        self.steer(ui);
                     }
                 }
                 if ui.button("Reset view").clicked() {
                     self.camera = Camera::default();
+                    self.steer(ui);
                 }
             });
-            let text = "Drag to spin, right-drag to move, scroll to zoom. Each region covers both sides. Thin: step order. Bright: really ran. Dashed: next.";
+            let text = "Drag: spin. Right-drag: move. Scroll: zoom. Thin: order. Bright: ran. Dashed: next.";
             ui.add(egui::Label::new(RichText::new(text).size(11.0).color(FAINT)).truncate());
         });
     }
@@ -701,6 +786,7 @@ impl App {
             Some(last) if !self.report.is_live(source) => (now - self.report.skew(source)).max(last + UNKNOWN_AFTER + 1),
             _ => now - self.report.skew(source),
         };
+        self.pursue(ui, found.as_deref(), moment);
         // Drawing borrows the looks while it changes other settings, so hold the brain separately.
         let brain = Arc::clone(&self.brain);
         let mode = found.as_ref().map_or("Stable", |found| found.mode.as_str());

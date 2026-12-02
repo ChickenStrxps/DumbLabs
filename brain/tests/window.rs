@@ -9,10 +9,13 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Instant;
 
 use common::{Lab, checkout};
-use darvis_brain::app::{App, Feed, mark};
+use darvis_brain::anatomy::PARTS;
+use darvis_brain::app::{App, Feed, PLACES, mark};
 use darvis_brain::icons::{BADGE, ICONS, icon, tint};
 use darvis_brain::model::{Shown, UNKNOWN_AFTER, roadmap};
-use darvis_brain::store::Report;
+use darvis_brain::solid::anchors;
+use darvis_brain::space::{Camera, Scene, inset, number, room};
+use darvis_brain::store::{Link, Report, Source, State};
 use eframe::egui::{self, Color32, Key, accesskit::Role, vec2};
 use egui_kittest::{Harness, kittest::NodeT, kittest::Queryable};
 
@@ -129,6 +132,41 @@ fn the_newest_real_task_is_shown_with_every_state() {
 }
 
 #[test]
+fn another_machine_shows_its_own_time_and_stops_when_disconnected() {
+    const BEHIND: i64 = 3 * 60 * 60 * 1000;
+    let (lab, ids) = Lab::demo();
+    let from = |link| {
+        let mut report = lab.report();
+        for found in &mut report.instances {
+            Arc::make_mut(found).source = Source::Machine("laptop".into());
+        }
+        report.machines.insert("laptop".into(), (link, BEHIND));
+        report
+    };
+    // The laptop's clock is three hours behind, but its newest event just happened.
+    let (_, clock) = clock!(MACHINE, newest(&lab.report()) + BEHIND + 700);
+    let mut window = Window::new(from(Link::Live), clock, false);
+    assert_eq!(window.shown().0, ids[0]);
+    assert!(window.says("laptop: live"));
+    assert!(window.says("on laptop, Labs, ") && window.says("just now") && !window.says("3h ago"));
+    assert!(window.says("Synapse, Coordination branch, Implemented, running"));
+    let live = window.frame("70-machine-live");
+
+    window.send(from(Link::Lost));
+    assert!(window.says("laptop: disconnected, showing its last activity"));
+    assert!(window.says("Synapse, Coordination branch, Implemented, no end recorded"));
+    assert!(!window.says("Implemented, running") && !window.says("Experimental, running"));
+    assert_ne!(window.frame("71-machine-lost"), live);
+    // With the glow gone, nothing on screen moves.
+    let still = window.frame("71-machine-lost");
+    window.harness.run_steps(5);
+    assert_eq!(window.frame("71-machine-lost"), still);
+
+    window.send(from(Link::Live));
+    assert!(window.says("laptop: live") && window.says("Synapse, Coordination branch, Implemented, running"));
+}
+
+#[test]
 fn new_activity_moves_the_view_only_while_following() {
     let (lab, ids) = Lab::demo();
     let report = lab.report();
@@ -148,6 +186,344 @@ fn new_activity_moves_the_view_only_while_following() {
     lab.find("a");
     window.send(lab.report());
     assert_eq!(window.shown(), (ids[0].as_str(), count + 2), "Its own new events still appear");
+}
+
+/// Add an event to the newest task, as if it had just been recorded.
+fn happen(report: &mut Report, region: &str, state: State, at: i64) {
+    let found = Arc::make_mut(&mut report.instances[0]);
+    let mut event = found.events.last().unwrap().clone();
+    (event.region, event.state, event.at) = (region.into(), state, at);
+    event.seq += 1;
+    event.handle = format!("{:064x}", event.seq);
+    found.events.push(event);
+}
+
+/// The part of the window that has the large 3D view.
+fn canvas(window: &Window) -> egui::Rect {
+    window.harness.get_by_label("3D brain. Use the buttons below to turn and zoom.").rect()
+}
+
+/// Drag the brain until it has this yaw and pitch.
+fn look_from(window: &mut Window, yaw: f32, pitch: f32) {
+    let mut spot = egui::pos2(500.0, 600.0);
+    window.harness.hover_at(spot);
+    window.harness.step();
+    window.harness.drag_at(spot);
+    window.harness.step();
+    for _ in 0..6 {
+        let camera = window.app().camera();
+        spot += vec2(yaw - camera.yaw, pitch - camera.pitch) / 0.008;
+        window.harness.hover_at(spot);
+        window.harness.step();
+    }
+    window.harness.drop_at(spot);
+    window.harness.run_steps(3);
+    let camera = window.app().camera();
+    assert!((camera.yaw - yaw).abs() < 0.02 && (camera.pitch - pitch).abs() < 0.02, "{camera:?}");
+}
+
+fn faces(camera: Camera, region: &str) -> bool {
+    camera.rotate(anchors()[number(region).unwrap()].out).z > 0.3
+}
+
+#[test]
+fn the_camera_follows_every_region_that_runs() {
+    let (lab, _) = Lab::demo();
+    let mut report = lab.report();
+    let (now, clock) = clock!(FLOW, newest(&report) + 700);
+    for (size, reduced) in [(vec2(1440.0, 900.0), false), (vec2(900.0, 600.0), false), (vec2(900.0, 600.0), true)] {
+        let mut window = Window::new(report.clone(), clock, reduced);
+        window.harness.set_size(size);
+        window.harness.run_steps(5);
+        assert_eq!(window.app().camera(), Camera::default(), "Opening the window must not move the camera");
+        let mut views = std::collections::BTreeSet::new();
+        for step in 0..24 {
+            // Skip around the list, so the camera has to cross the brain.
+            let id = darvis_brain::app::PLACES[step * 7 % 24].0;
+            let at = now.fetch_add(9_000, Ordering::Relaxed) + 9_000;
+            happen(&mut report, id, State::Working, at - 100);
+            window.feed.lock().unwrap().report = Some(report.clone());
+            // With reduced motion, the camera goes straight there. Otherwise, it has 1.5 seconds.
+            window.harness.run_steps(if reduced { 2 } else { 15 });
+            let camera = window.app().camera();
+            assert!(faces(camera, id), "{id} does not face the viewer");
+            assert_eq!(camera.zoom, 1.0);
+            let prompt = button(&window, &format!("{id}, "));
+            let area = canvas(&window);
+            assert!(room(area).expand(0.5).contains_rect(prompt), "{id}'s prompt is off screen");
+            assert!(!prompt.intersects(inset(area)), "{id}'s prompt is under the small view");
+            let point = Scene::new(camera, room(area)).place(anchors()[number(id).unwrap()].at);
+            let off = ((point - room(area).center()) / (room(area).size() / 2.0)).abs();
+            assert!(off.x.max(off.y) < 0.5, "{id} is {off} of the way to the edge");
+            views.insert(((camera.yaw * 2.0).round() as i32, (camera.pitch * 2.0).round() as i32));
+            if step % 5 == 0 {
+                window.frame(&format!("80-flow-{}-{reduced}-{step:02}", size.x));
+            }
+            // With nothing new, it stays completely still.
+            window.harness.run_steps(8);
+            let still = window.app().camera();
+            window.harness.run_steps(8);
+            assert_eq!(window.app().camera(), still);
+        }
+        assert!(views.len() > 8, "The camera only used {views:?}");
+    }
+}
+
+#[test]
+fn every_side_shows_where_the_regions_are() {
+    use std::f32::consts::FRAC_PI_2;
+    let (lab, _) = Lab::demo();
+    let mut report = lab.report();
+    let (now, clock) = clock!(SIDES, newest(&report) + 700);
+    let mut window = Window::new(report.clone(), clock, true);
+    let views = [
+        ("front", FRAC_PI_2, 0.0),
+        ("back", -FRAC_PI_2, 0.0),
+        ("left", 0.0, 0.0),
+        ("right", FRAC_PI_2 * 2.0, 0.0),
+        ("top", 0.0, 1.35),
+        ("below", 0.0, -1.35),
+    ];
+    for (name, yaw, pitch) in views {
+        window.click("Reset view");
+        look_from(&mut window, yaw, pitch);
+        window.frame(&format!("90-{name}"));
+        // Each deep part has a ring at its real place and a dashed line that starts at its point.
+        let scene = Scene::new(window.app().camera(), room(canvas(&window)));
+        let (mut rings, mut dashes) = (Vec::new(), Vec::new());
+        for shape in &window.harness.output().shapes {
+            match &shape.shape {
+                egui::Shape::Circle(circle) if circle.radius == 4.4 => rings.push(circle.center),
+                egui::Shape::LineSegment { points, .. } => dashes.push(*points),
+                _ => {}
+            }
+        }
+        let deep: Vec<_> = anchors().iter().filter_map(|anchor| Some((anchor.at, anchor.core?))).collect();
+        assert_eq!((rings.len(), deep.len()), (7, 7), "{name}");
+        for (point, core) in deep {
+            let (point, core) = (scene.place(point), scene.place(core));
+            assert!(rings.iter().any(|ring| ring.distance(core) < 0.5), "{name}: nothing is at {core}");
+            let way = (core - point).normalized();
+            let starts = |dash: &&[egui::Pos2; 2]| {
+                dash[0].distance(point) < 0.5 && (dash[1] - dash[0]).normalized().dot(way) > 0.99
+            };
+            assert!(point.distance(core) < 4.0 || dashes.iter().any(|dash| starts(&dash)), "{name}: {core} has no line");
+        }
+    }
+
+    // A deep part glows at its place when it runs. The camera turns to it, because the drag was long ago.
+    for id in ["Cortex", "Chimera"] {
+        window.harness.run_steps(60);
+        let at = now.fetch_add(9_000, Ordering::Relaxed) + 9_000;
+        happen(&mut report, id, State::Working, at - 100);
+        window.send(report.clone());
+        assert!(faces(window.app().camera(), id));
+        window.frame(&format!("91-deep-{id}"));
+    }
+
+    for part in &PARTS {
+        let label = window.labels().into_iter().find(|label| label.starts_with(&format!("{}, ", part.id))).unwrap();
+        window.click(&label);
+        assert!(window.says(&format!("Brain part: {}. {}", part.name, part.why)), "{} has no brain part", part.id);
+    }
+}
+
+#[test]
+fn the_2d_view_stays_still_while_the_small_3d_view_turns() {
+    let (lab, _) = Lab::demo();
+    let mut report = lab.report();
+    let (now, clock) = clock!(FLAT, newest(&report) + 700);
+    let mut window = Window::new(report.clone(), clock, false);
+    window.click("Make the 2D view large");
+    let places = |window: &Window| PLACES.map(|(id, _, _)| button(window, &format!("{id}, ")));
+    let (flat, start) = (places(&window), window.app().camera());
+    let at = now.fetch_add(9_000, Ordering::Relaxed) + 9_000;
+    happen(&mut report, "Noesis", State::Working, at - 100);
+    window.feed.lock().unwrap().report = Some(report);
+    for _ in 0..15 {
+        window.harness.step();
+        assert_eq!(places(&window), flat);
+    }
+    assert!(window.app().camera() != start && faces(window.app().camera(), "Noesis"));
+}
+
+#[test]
+fn only_new_runs_and_replay_move_the_camera() {
+    let (lab, ids) = Lab::demo();
+    let mut report = lab.report();
+    let (now, clock) = clock!(ONLY, newest(&report) + 700);
+    let mut window = Window::new(report.clone(), clock, true);
+    let start = window.app().camera();
+    for state in [State::Skipped, State::Blocked] {
+        let at = now.fetch_add(1_000, Ordering::Relaxed) + 1_000;
+        happen(&mut report, "Aisthesis", state, at);
+        window.send(report.clone());
+        assert_eq!(window.app().camera(), start, "{state:?} moved the camera");
+    }
+    // A late report of an old run is not new activity.
+    let at = now.fetch_add(60_000, Ordering::Relaxed);
+    happen(&mut report, "Aisthesis", State::Working, at);
+    window.send(report.clone());
+    assert_eq!(window.app().camera(), start, "An old run moved the camera");
+    now.fetch_add(3_600_000, Ordering::Relaxed);
+    window.harness.run_steps(5);
+    assert_eq!(window.app().camera(), start, "Time moved the camera");
+
+    // Choosing another task never moves it, even right after it ran.
+    let other = report.instances.iter().position(|found| found.id == ids[2]).unwrap();
+    let at = now.load(Ordering::Relaxed);
+    let found = Arc::make_mut(&mut report.instances[other]);
+    let mut event = found.events.iter().rfind(|event| event.state == State::Working).unwrap().clone();
+    (event.region, event.at, event.seq) = ("Noesis".into(), at, event.seq + 1_000);
+    found.events.push(event);
+    window.click(&window.labels().into_iter().find(|label| label.starts_with(&format!("otter-app {}", &ids[0][..6]))).unwrap());
+    window.send(report.clone());
+    assert_eq!(window.app().camera(), start, "Another task's run moved the camera");
+    window.click(&window.labels().into_iter().find(|label| label.starts_with(&format!("heron-site {}", &ids[2][..6]))).unwrap());
+    assert_eq!(window.shown().0, ids[2]);
+    assert_eq!(window.app().camera(), start, "Choosing a task moved the camera");
+
+    // Replay turns to each region that runs, but not for skips.
+    window.click(&window.labels().into_iter().find(|label| label.starts_with(&format!("otter-app {}", &ids[0][..6]))).unwrap());
+    window.key(Key::Home);
+    let events = report.instances.iter().find(|found| found.id == ids[0]).unwrap().events.clone();
+    for (step, event) in events.iter().enumerate() {
+        let before = window.app().camera();
+        window.key(Key::ArrowRight);
+        assert_eq!(window.shown().1, step + 1);
+        if event.state.is_run() {
+            assert!(faces(window.app().camera(), &event.region), "Replay did not turn to {}", event.region);
+        } else {
+            assert_eq!(window.app().camera(), before, "{:?} moved the camera", event.state);
+        }
+    }
+}
+
+#[test]
+fn moving_the_camera_stops_following_until_later() {
+    let (lab, _) = Lab::demo();
+    let mut report = lab.report();
+    let (now, clock) = clock!(STEER, newest(&report) + 700);
+    let mut run = |window: &mut Window, region: &str, steps| {
+        let at = now.fetch_add(1_000, Ordering::Relaxed) + 1_000;
+        happen(&mut report, region, State::Working, at);
+        window.feed.lock().unwrap().report = Some(report.clone());
+        window.harness.run_steps(steps);
+    };
+    type Act = fn(&mut Window);
+    let moves: [(&str, Act); 8] = [
+        ("drag", |window| {
+            window.harness.hover_at(egui::pos2(300.0, 680.0));
+            window.harness.drag_at(egui::pos2(300.0, 680.0));
+            window.harness.hover_at(egui::pos2(340.0, 680.0));
+            window.harness.step();
+            window.harness.drop_at(egui::pos2(340.0, 680.0));
+        }),
+        ("right-drag", |window| {
+            let spot = egui::pos2(300.0, 680.0);
+            let press = |pos, pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Secondary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            window.harness.hover_at(spot);
+            window.harness.event(press(spot, true));
+            window.harness.hover_at(spot + vec2(40.0, 10.0));
+            window.harness.step();
+            window.harness.event(press(spot + vec2(40.0, 10.0), false));
+        }),
+        ("scroll", |window| {
+            window.harness.hover_at(egui::pos2(300.0, 680.0));
+            window.harness.step();
+            window.harness.event(egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: vec2(0.0, 40.0),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Unknown,
+                modifiers: egui::Modifiers::NONE,
+            });
+        }),
+        ("button", |window| window.harness.get_by_role_and_label(Role::Button, "Turn right").click()),
+        ("zoom button", |window| window.harness.get_by_role_and_label(Role::Button, "Zoom in").click()),
+        ("reset", |window| window.harness.get_by_role_and_label(Role::Button, "Reset view").click()),
+        ("keyboard", |window| {
+            window.harness.get_by_role_and_label(Role::Button, "Tilt up").focus();
+            window.harness.step();
+            window.harness.key_press(Key::Enter);
+        }),
+        ("double click", |window| {
+            let spot = egui::pos2(300.0, 680.0);
+            for pressed in [true, false, true, false] {
+                window.harness.event(egui::Event::PointerButton {
+                    pos: spot,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                });
+            }
+        }),
+    ];
+    for (name, act) in moves {
+        let mut window = Window::new(lab.report(), clock, false);
+        run(&mut window, "Noesis", 3);
+        let moving = window.app().camera();
+        window.harness.step();
+        assert_ne!(window.app().camera(), moving, "{name}: the camera must be moving first");
+        act(&mut window);
+        window.harness.run_steps(10);
+        let still = window.app().camera();
+        window.harness.run_steps(3);
+        assert_eq!(window.app().camera(), still, "{name} did not stop the camera");
+        assert_ne!(still, still.face(&anchors()[number("Noesis").unwrap()]), "{name}: the camera got there anyway");
+        // This run comes less than five seconds later.
+        run(&mut window, "Telos", 20);
+        assert_eq!(window.app().camera(), still, "{name}: the camera moved again too soon");
+        window.harness.run_steps(30);
+        assert_eq!(window.app().camera(), still, "{name}: only a new run starts it again");
+        run(&mut window, "Kosmos", 20);
+        assert!(faces(window.app().camera(), "Kosmos"), "{name}: the camera must follow again");
+    }
+}
+
+#[test]
+fn the_flow_control_turns_following_on_and_off() {
+    let (lab, _) = Lab::demo();
+    let mut report = lab.report();
+    let (now, clock) = clock!(CONTROL, newest(&report) + 700);
+    let mut run = |window: &mut Window, region: &str, steps| {
+        let at = now.fetch_add(1_000, Ordering::Relaxed) + 1_000;
+        happen(&mut report, region, State::Working, at);
+        window.feed.lock().unwrap().report = Some(report.clone());
+        window.harness.run_steps(steps);
+    };
+    let mut window = Window::new(lab.report(), clock, false);
+    let on = |window: &Window| {
+        let found = window.harness.get_by_role_and_label(Role::CheckBox, "Follow the flow");
+        found.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
+    };
+    assert!(on(&window), "It starts on");
+    run(&mut window, "Noesis", 3);
+    window.harness.get_by_role_and_label(Role::CheckBox, "Follow the flow").click();
+    window.harness.run_steps(3);
+    assert!(!on(&window));
+    let still = window.app().camera();
+    run(&mut window, "Telos", 20);
+    assert_eq!(window.app().camera(), still, "The camera moved while it was off");
+    // Turn it on with the keyboard.
+    window.harness.get_by_role_and_label(Role::CheckBox, "Follow the flow").focus();
+    window.harness.step();
+    window.key(Key::Space);
+    assert!(on(&window));
+    assert_eq!(window.app().camera(), still, "Only a new run may move the camera");
+    run(&mut window, "Telos", 20);
+    assert!(faces(window.app().camera(), "Telos"));
+    // The large 2D view stays still, and the small 3D view still follows.
+    window.click("Make the 2D view large");
+    let before = window.frame("82-flat-before");
+    run(&mut window, "Aisthesis", 20);
+    assert!(faces(window.app().camera(), "Aisthesis"));
+    assert_ne!(window.frame("83-flat-after"), before);
 }
 
 #[test]
@@ -513,7 +889,7 @@ fn problems_are_explained_in_the_window() {
 fn frame_times_with_large_histories() {
     let (lab, _) = Lab::demo();
     let report = lab.report();
-    let (_, clock) = clock!(LARGE, newest(&report) + 700);
+    let (time, clock) = clock!(LARGE, newest(&report) + 700);
     for (tasks, events) in [(3, 12), (10_000, 12), (3, 100_000), (10_000, 100_000)] {
         let mut large = report.clone();
         let first = large.instances[0].clone();
@@ -524,7 +900,8 @@ fn frame_times_with_large_histories() {
             copy.parent = Some(large.instances[large.instances.len() / 2].id.clone());
             large.instances.push(Arc::new(copy));
         }
-        let mut window = Window::new(large, clock, false);
+        time.store(newest(&report) + 700, Ordering::Relaxed);
+        let mut window = Window::new(large.clone(), clock, false);
         let start = Instant::now();
         window.harness.run_steps(10);
         let still = start.elapsed().as_secs_f64() * 100.0;
@@ -552,12 +929,30 @@ fn frame_times_with_large_histories() {
             assert!(!made.is_empty());
             turning.push(frame.as_secs_f64() * 1000.0);
         }
+        window.harness.drop_at(from + vec2(480.0, 0.0));
+        window.harness.run_steps(60);
+        let mut following = Vec::new();
+        for region in ["Noesis", "Kosmos", "Praxis", "Psychotic", "Sisyphus"] {
+            let at = time.fetch_add(9_000, Ordering::Relaxed) + 9_000;
+            happen(&mut large, region, State::Working, at - 100);
+            window.feed.lock().unwrap().report = Some(large.clone());
+            let before = window.app().camera();
+            for _ in 0..12 {
+                let first = window.harness.ctx.cumulative_frame_nr();
+                let start = Instant::now();
+                window.harness.step();
+                following.push(start.elapsed().as_secs_f64() * 1000.0);
+                assert_eq!(window.harness.ctx.cumulative_frame_nr(), first + 1);
+            }
+            assert_ne!(window.app().camera(), before, "The camera must follow {region}");
+        }
+        following.sort_by(f64::total_cmp);
         turning.sort_by(f64::total_cmp);
         shapes.sort_by(f64::total_cmp);
         println!(
             "{tasks} tasks, {events} events: {still:.1} ms a frame; turning: {:.1} ms median, {:.1} ms slowest; \
-             with shapes: {:.1} ms median, {:.1} ms slowest",
-            turning[20], turning[39], shapes[20], shapes[39]
+             with shapes: {:.1} ms median, {:.1} ms slowest; following: {:.1} ms median, {:.1} ms slowest",
+            turning[20], turning[39], shapes[20], shapes[39], following[30], following[59]
         );
     }
 }
