@@ -10,6 +10,7 @@ use darvis_brain::github;
 use darvis_brain::machines;
 use darvis_brain::model;
 use darvis_brain::store::{Library, Report, home};
+use darvis_brain::update::{self, CONTINUE, Updater};
 use eframe::egui;
 
 /// How often to look for new activity.
@@ -95,8 +96,31 @@ fn watch(ctx: &egui::Context, feed: &Feed, run: Option<u64>) {
     });
 }
 
+/// Open where the older window was, as big as it was, with focus only if it had focus.
+fn place(mut viewport: egui::ViewportBuilder, state: &serde_json::Value) -> egui::ViewportBuilder {
+    let rect = |name: &str| -> Option<[f32; 4]> {
+        let all: Vec<f32> = state.get(name)?.as_array()?.iter().filter_map(|n| n.as_f64()).map(|n| n as f32).collect();
+        let found: [f32; 4] = all.try_into().ok()?;
+        found.iter().all(|n| n.is_finite()).then_some(found)
+    };
+    if let Some([x, y, ..]) = rect("outer") {
+        viewport = viewport.with_position([x, y]);
+    }
+    if let Some([.., width, height]) = rect("inner") {
+        viewport = viewport.with_inner_size([width.max(900.0), height.max(600.0)]);
+    }
+    let flag = |name: &str| state.get(name).and_then(serde_json::Value::as_bool).unwrap_or(false);
+    viewport.with_maximized(flag("maximized")).with_active(flag("focused"))
+}
+
 fn main() -> eframe::Result {
-    let args: Vec<_> = std::env::args().skip(1).collect();
+    let mut args: Vec<_> = std::env::args().skip(1).collect();
+    // An older window started this build to take its place.
+    let continuing = args.last().is_some_and(|last| last == CONTINUE);
+    if continuing {
+        args.pop();
+    }
+    let state = if continuing { update::take_over() } else { None };
     let run = match args.as_slice() {
         [] => None,
         [flag, id] if flag == "--github-run" => id.parse::<u64>().ok().filter(|&id| id != 0),
@@ -107,18 +131,28 @@ fn main() -> eframe::Result {
         std::process::exit(2);
     }
     let title = run.map_or_else(|| "DARVIS brain".to_owned(), |run| format!("DARVIS brain · GitHub run {run}"));
-    let viewport = egui::ViewportBuilder::default()
+    let mut viewport = egui::ViewportBuilder::default()
         .with_title(title)
         .with_inner_size([1440.0, 900.0])
         .with_min_inner_size([900.0, 600.0]);
+    if let Some(state) = &state {
+        viewport = place(viewport, state);
+    }
     let options = eframe::NativeOptions { viewport, ..Default::default() };
+    let exe = std::env::current_exe().ok();
     eframe::run_native(
         "darvis-brain",
         options,
         Box::new(move |creation| {
             let feed = Feed::default();
             watch(&creation.egui_ctx, &feed, run);
-            Ok(Box::new(App::new(&creation.egui_ctx, feed, reduced_motion(), now)))
+            let ctx = creation.egui_ctx.clone();
+            let updates = exe.and_then(|exe| Updater::installed(&exe, args, move || ctx.request_repaint()));
+            let mut app = App::new(&creation.egui_ctx, feed, reduced_motion(), now).with_updates(updates);
+            if let Some(state) = &state {
+                app.restore(state);
+            }
+            Ok(Box::new(app))
         }),
     )
 }

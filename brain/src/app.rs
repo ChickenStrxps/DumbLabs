@@ -17,12 +17,15 @@ use crate::model::{Brain, Look, Proof, Shown, UNKNOWN_AFTER, family, latest};
 use crate::space::{self, Camera, Glide, Scene};
 use crate::solid;
 use crate::store::{Event, Instance, Link, Report, Source, State};
+use crate::update::{Status, Updater};
 
 /// How long a region keeps glowing after it finishes.
 const GLOW: i64 = 8_000;
 const PER_EVENT: f64 = 0.7;
 /// How long after someone moves the camera before it can follow the flow again, in seconds.
 const HANDS_OFF: f64 = 5.0;
+/// How long the window must go untouched before a new build replaces it, in seconds.
+const IDLE: f64 = 5.0;
 
 const BACK: Color32 = Color32::from_rgb(10, 13, 20);
 const PANEL: Color32 = Color32::from_rgb(15, 19, 28);
@@ -124,6 +127,16 @@ pub struct App {
     drawn: [deep::Drawn; 2],
     reduced: bool,
     clock: fn() -> i64,
+    /// Updates for an installed build.
+    updates: Option<Updater>,
+    /// A task restored from an older window, chosen once its report arrives.
+    waiting: Option<(Source, String)>,
+    /// Tell the older window once this one has drawn its first report.
+    announce: bool,
+    /// Frames drawn since the first report.
+    drawn_frames: u32,
+    /// When someone last used the mouse or keyboard here.
+    touched: f64,
 }
 
 /// The newest activity in a task.
@@ -185,6 +198,112 @@ impl App {
             drawn: Default::default(),
             reduced,
             clock,
+            updates: None,
+            waiting: None,
+            announce: false,
+            drawn_frames: 0,
+            touched: 0.0,
+        }
+    }
+
+    /// Replace this window when a new build is published.
+    pub fn with_updates(mut self, updates: Option<Updater>) -> Self {
+        self.updates = updates;
+        self
+    }
+
+    /// Everything a new build needs to look the same as this window.
+    pub fn state(&self, ctx: &egui::Context) -> Value {
+        let (viewport, focused) = ctx.input(|input| (input.viewport().clone(), input.viewport().focused));
+        let rect = |rect: Option<Rect>| rect.map(|rect| [rect.min.x, rect.min.y, rect.width(), rect.height()]);
+        let camera = self.camera;
+        serde_json::json!({
+            "outer": rect(viewport.outer_rect),
+            "inner": rect(viewport.inner_rect),
+            "maximized": viewport.maximized.unwrap_or(false),
+            "focused": focused.unwrap_or(false),
+            "project": self.project,
+            "task": self.selected.as_ref().map(|(source, id)| [source_name(source), id.clone()]),
+            "region": self.region,
+            "shown": self.shown,
+            "playing": self.playing,
+            "follow": self.follow,
+            "links": self.links,
+            "reduced": self.reduced,
+            "flat": self.flat,
+            "flow": self.flow,
+            "camera": [camera.yaw, camera.pitch, camera.zoom, camera.pan.x, camera.pan.y],
+        })
+    }
+
+    /// Look the same as an older window, then tell it once the first report is drawn.
+    pub fn restore(&mut self, state: &Value) {
+        let text = |name: &str| state.get(name).and_then(Value::as_str).map(str::to_owned);
+        let flag = |name: &str, old: bool| state.get(name).and_then(Value::as_bool).unwrap_or(old);
+        self.project = text("project");
+        self.region = text("region");
+        self.waiting = state.get("task").and_then(|task| {
+            let source = source_from(task.get(0)?.as_str()?)?;
+            Some((source, task.get(1)?.as_str()?.to_owned()))
+        });
+        self.shown = state.get("shown").and_then(Value::as_u64).and_then(|shown| usize::try_from(shown).ok());
+        self.playing = flag("playing", self.playing);
+        self.follow = flag("follow", self.follow);
+        self.links = flag("links", self.links);
+        self.reduced = flag("reduced", self.reduced);
+        self.flat = flag("flat", self.flat);
+        self.flow = flag("flow", self.flow);
+        let numbers: Vec<f32> = state
+            .get("camera")
+            .and_then(Value::as_array)
+            .map(|all| all.iter().filter_map(Value::as_f64).map(|n| n as f32).filter(|n| n.is_finite()).collect())
+            .unwrap_or_default();
+        if let [yaw, pitch, zoom, x, y] = numbers[..] {
+            self.camera = Camera::default();
+            self.camera.turn(yaw - self.camera.yaw, pitch - self.camera.pitch);
+            self.camera.zoom(zoom);
+            self.camera.slide(Vec2::new(x, y));
+        }
+        self.announce = true;
+    }
+
+    /// Hand over to a new build once nobody is using this window. Close once the new build has drawn.
+    fn update(&mut self, ui: &Ui) {
+        let (time, busy, minimized) = ui.input(|input| {
+            let used = input.events.iter().any(|event| {
+                matches!(
+                    event,
+                    egui::Event::PointerMoved(_)
+                        | egui::Event::PointerButton { .. }
+                        | egui::Event::MouseWheel { .. }
+                        | egui::Event::Key { .. }
+                        | egui::Event::Text(_)
+                        | egui::Event::Zoom(_)
+                        | egui::Event::Touch { .. }
+                )
+            });
+            let held = input.pointer.any_down() || input.modifiers.any() || !input.keys_down.is_empty();
+            (input.time, used || held, input.viewport().minimized.unwrap_or(false))
+        });
+        if busy {
+            self.touched = time;
+        }
+        if self.loaded {
+            self.drawn_frames = self.drawn_frames.saturating_add(1);
+        }
+        if self.announce && self.drawn_frames >= 3 {
+            self.announce = false;
+            crate::update::announce();
+        }
+        let Some(updates) = &self.updates else { return };
+        match updates.status() {
+            Status::Handed => ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close),
+            Status::Ready(build) if !minimized && !self.announce && time - self.touched >= IDLE => {
+                let ctx = ui.ctx().clone();
+                updates.begin(build, self.state(ui.ctx()).to_string(), move || ctx.request_repaint());
+            }
+            Status::Ready(_) => ui.ctx().request_repaint_after(Duration::from_secs(1)),
+            _ => {}
         }
     }
 
@@ -216,7 +335,13 @@ impl App {
         if let Some(roadmap) = roadmap {
             Arc::make_mut(&mut self.brain).apply(&roadmap);
         }
-        let gone = self.project.as_ref().is_some_and(|name| !self.report.instances.iter().any(|i| i.project == *name));
+        if self.loaded
+            && let Some(task) = self.waiting.take()
+            && self.report.instances.iter().any(|found| found.source == task.0 && found.id == task.1)
+        {
+            self.selected = Some(task);
+        }
+        let gone = self.loaded && self.project.as_ref().is_some_and(|name| !self.report.instances.iter().any(|i| i.project == *name));
         if gone {
             self.project = None;
         }
@@ -357,7 +482,11 @@ impl App {
             Proof::Checked(commit) => format!("Region states: checked by Odyssey at commit {commit}"),
             Proof::Claimed => "Region states: claimed in the registry, not checked".into(),
         };
-        ui.label(RichText::new(proof).size(12.0).color(SOFT));
+        let build = self.updates.as_ref().map(|updates| format!(" · Build {}", updates.own.short())).unwrap_or_default();
+        ui.label(RichText::new(proof + &build).size(12.0).color(SOFT));
+        if let Some(Status::Failed(message)) = self.updates.as_ref().map(Updater::status) {
+            ui.label(RichText::new(format!("! {message}")).color(color(Shown::Failed)));
+        }
         if !self.report.machines.is_empty() {
             ui.horizontal_wrapped(|ui| {
                 for (name, (link, _)) in &self.report.machines {
@@ -764,6 +893,7 @@ impl eframe::App for App {
 impl App {
     pub fn show(&mut self, ui: &mut Ui) {
         self.receive();
+        self.update(ui);
         let found = self.selected().cloned();
         let all = found.as_ref().map_or(&[][..], |found| &found.events);
         self.keys(ui, all.len());
@@ -836,6 +966,23 @@ fn outline(response: &Response, chosen: bool) -> Stroke {
         Stroke::new(1.5, TEXT)
     } else {
         Stroke::NONE
+    }
+}
+
+fn source_name(source: &Source) -> String {
+    match source {
+        Source::Local => "local".into(),
+        Source::GitHub(run) => format!("github:{run}"),
+        Source::Machine(name) => format!("machine:{name}"),
+    }
+}
+
+fn source_from(name: &str) -> Option<Source> {
+    match name.split_once(':') {
+        None if name == "local" => Some(Source::Local),
+        Some(("github", run)) => run.parse().ok().map(Source::GitHub),
+        Some(("machine", host)) => Some(Source::Machine(host.to_owned())),
+        _ => None,
     }
 }
 
