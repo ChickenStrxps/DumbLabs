@@ -86,6 +86,78 @@
       "docs/odyssey.md"
     ],
     [
+      "Telos",
+      "Prototype",
+      "Ties each subtask to an objective and rejects scope drift or a replaced parent.",
+      "telos.py"
+    ],
+    [
+      "Kairos",
+      "Prototype",
+      "Delivers urgent or relevant notices, holds the rest and suppresses repeats.",
+      "kairos.py"
+    ],
+    [
+      "Noesis",
+      "Prototype",
+      "Predicts which files a change touches, pinned to a commit, then scores the guess.",
+      "noesis.py"
+    ],
+    [
+      "Oracle",
+      "Prototype",
+      "Cites saved research sources by hash and reuses them only while fresh.",
+      "oracle.py"
+    ],
+    [
+      "Phronesis",
+      "Prototype",
+      "Weighs options as benefit, cost and risk ranges and flags cheaper overlaps.",
+      "phronesis.py"
+    ],
+    [
+      "Praxis",
+      "Prototype",
+      "Runs file operations inside one folder with dry runs, postconditions and safe retries.",
+      "praxis.py"
+    ],
+    [
+      "Hermes",
+      "Prototype",
+      "Writes concise or expanded handoffs that keep every claim's evidence.",
+      "hermes.py"
+    ],
+    [
+      "Aesthesis",
+      "Prototype",
+      "Keeps per-project look preferences apart from usability notes.",
+      "aesthesis.py"
+    ],
+    [
+      "Capillary",
+      "Prototype",
+      "Finds skills whose descriptions overlap.",
+      "capillary.py"
+    ],
+    [
+      "Shakespeare",
+      "Prototype",
+      "Recommends a rewrite only if it passes the same check and beats the baseline by a margin.",
+      "shakespeare.py"
+    ],
+    [
+      "Psychotic",
+      "Prototype",
+      "Generates testable, unconventional hypotheses from fixed operators.",
+      "psychotic.py"
+    ],
+    [
+      "Alchemy",
+      "Prototype",
+      "Freezes a hypothesis as an experiment and refuses results against changed constraints.",
+      "alchemy.py"
+    ],
+    [
       "Pulse",
       "Prototype",
       "Records each DARVIS use as its own task and suggests the next connected region.",
@@ -108,7 +180,7 @@
       "How the regions connect",
       "Each DARVIS task follows the same circuit. It recalls earlier findings from Cortex, maps the project with Kosmos, pins exact source text with Synapse, compares and routes models with Metron and Chimera, checks claims with Axiom, evolves tools with Evolution, presents results with Eidos and saves what it learned back to Cortex. After each tool runs, Pulse records it and hands the agent the next region to use. A step is done only when a real tool run finishes, or when it is skipped or blocked with a reason.",
       "",
-      "Labs mode adds resource limits, longer improvement campaigns and change observation. The full plan has 24 regions; the [roadmap](docs/ascension/registry.json) tracks which are built, experimental or still proposed."
+      "Labs mode adds resource limits, longer improvement campaigns and change observation. Whole mode runs every one of the 24 regions in one task: it also sets the objective with Telos, cites research with Oracle, invents and freezes hypotheses with Psychotic and Alchemy, weighs options with Phronesis, predicts and makes changes with Noesis and Praxis, duels rewrites with Shakespeare, times notices with Kairos, checks skills with Capillary, records look preferences with Aesthesis and hands off with Hermes. The [roadmap](docs/ascension/registry.json) tracks how far each region has been proven; the twelve newest are small first versions."
     ],
     [
       "Try it",
@@ -116,6 +188,7 @@
       "",
       "```sh",
       "python -B odyssey.py init --repo . --objective \"Describe the task\"",
+      "python -B odyssey.py init --repo . --objective \"Describe the task\" --mode Whole  # every region",
       "python -B cortex.py find WORDS",
       "python -B pulse.py next",
       "```",

@@ -102,7 +102,12 @@ fn the_newest_real_task_is_shown_with_every_state() {
     let report = lab.report();
     let (time, clock) = clock!(STATES, newest(&report) + 700);
     let mut window = Window::new(report, clock, false);
-    window.feed.lock().unwrap().roadmap = roadmap(&checkout());
+    // Odyssey reports a region as Proposed when its files are missing. Show one so every state appears.
+    let mut map = roadmap(&checkout()).expect("Odyssey made a roadmap");
+    for item in map["items"].as_array_mut().unwrap().iter_mut().filter(|item| item["id"] == "Telos") {
+        item["state"] = "Proposed".into();
+    }
+    window.feed.lock().unwrap().roadmap = Some(map);
     window.harness.run_steps(3);
     assert_eq!(window.shown().0, ids[0]);
     assert!(window.says("checked by Odyssey at commit"));

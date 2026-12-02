@@ -15,12 +15,75 @@
       "command": "python -B cortex.py find WORDS"
     },
     {
+      "id": "aim",
+      "region": "Telos",
+      "actions": ["set", "child", "replace", "check"],
+      "modes": ["Whole"],
+      "handle": true,
+      "when": "Whole mode. State the objective and its scope before work starts, and tie each subtask to it.",
+      "command": "python -B telos.py --db \"{regions}\" set --objective TEXT --scope PARTS"
+    },
+    {
       "id": "map",
       "region": "Kosmos",
       "actions": ["catalog"],
       "handle": true,
       "when": "The task is in a Git project. The catalog shows what the project contains, and Eidos can display it later.",
       "command": "python -B kosmos.py REPO --db \"{db}\""
+    },
+    {
+      "id": "research",
+      "region": "Oracle",
+      "actions": ["cite", "reuse"],
+      "modes": ["Whole"],
+      "handle": true,
+      "when": "Whole mode. You read an outside source. Save the text you read and cite it, or reuse a fresh citation.",
+      "command": "python -B oracle.py --db \"{regions}\" cite --url URL --file SAVED_TEXT --question TEXT"
+    },
+    {
+      "id": "imagine",
+      "region": "Psychotic",
+      "actions": ["invent"],
+      "modes": ["Whole"],
+      "handle": true,
+      "when": "Whole mode. Before choosing an approach, list its assumptions and generate unconventional hypotheses.",
+      "command": "python -B psychotic.py --db \"{regions}\" invent --problem TEXT --assumption TEXT --metric NAME"
+    },
+    {
+      "id": "refine",
+      "region": "Alchemy",
+      "actions": ["refine", "result"],
+      "modes": ["Whole"],
+      "handle": true,
+      "when": "Whole mode. Freeze one hypothesis as an experiment with a baseline and constraints, then report its result.",
+      "command": "python -B alchemy.py --db \"{regions}\" refine {Psychotic} --index N --baseline NUMBER --direction lower --constraint TEXT"
+    },
+    {
+      "id": "weigh",
+      "region": "Phronesis",
+      "actions": ["weigh", "outcome"],
+      "modes": ["Whole"],
+      "handle": true,
+      "when": "Whole mode. Several approaches are possible. Weigh benefit, cost and risk as ranges before choosing.",
+      "command": "python -B phronesis.py --db \"{regions}\" weigh --objective TEXT --options OPTIONS.json"
+    },
+    {
+      "id": "predict",
+      "region": "Noesis",
+      "actions": ["predict", "score"],
+      "modes": ["Whole"],
+      "handle": true,
+      "when": "Whole mode. Before changing committed code, predict which files the change touches; score it afterwards.",
+      "command": "python -B noesis.py --db \"{regions}\" predict --repo REPO --symbol NAME"
+    },
+    {
+      "id": "act",
+      "region": "Praxis",
+      "actions": ["run"],
+      "modes": ["Whole"],
+      "handle": true,
+      "when": "Whole mode. Write or copy files through Praxis so each write stays inside the project and checks its result.",
+      "command": "python -B praxis.py --db \"{regions}\" run --root DIR --op write --path REL --content-file FILE"
     },
     {
       "id": "pin",
@@ -48,15 +111,24 @@
       "id": "limit",
       "region": "Homeostasis",
       "actions": ["run"],
-      "modes": ["Labs"],
+      "modes": ["Labs", "Whole"],
       "when": "Campaigns must share a limit on how many file bytes they hash.",
       "command": "python -B pulse.py run Homeostasis --db \"{db}\" configure PROJECT CAMPAIGN ECOSYSTEM_BYTES PROJECT_BYTES CAMPAIGN_BYTES"
+    },
+    {
+      "id": "duel",
+      "region": "Shakespeare",
+      "actions": ["duel"],
+      "modes": ["Whole"],
+      "handle": true,
+      "when": "Whole mode. A rewrite or alternative competes with the incremental version. Run both under the same check.",
+      "command": "python -B shakespeare.py --db \"{regions}\" duel --baseline CMD --candidate CMD --check CMD"
     },
     {
       "id": "climb",
       "region": "Sisyphus",
       "actions": ["apply"],
-      "modes": ["Labs"],
+      "modes": ["Labs", "Whole"],
       "when": "The goal is faster exact-token lookup in a committed file. Sisyphus does not support other goals yet.",
       "command": "python -B pulse.py run Sisyphus --db \"{db}\" prepare REPO PROJECT DOMAIN PATH QUERIES"
     },
@@ -64,9 +136,18 @@
       "id": "observe",
       "region": "Aisthesis",
       "actions": ["consume"],
-      "modes": ["Labs"],
+      "modes": ["Labs", "Whole"],
       "when": "A Sisyphus campaign from this task changed state, and something must react to it.",
       "command": "python -B pulse.py run Aisthesis --db \"{db}\" grant CONSUMER CAMPAIGN KIND"
+    },
+    {
+      "id": "notify",
+      "region": "Kairos",
+      "actions": ["notice"],
+      "modes": ["Whole"],
+      "handle": true,
+      "when": "Whole mode. Something happened that the user might want to hear about now. Let Kairos decide whether to deliver it.",
+      "command": "python -B kairos.py --db \"{regions}\" notice --text TEXT --urgency 0-3 --objective {Telos}"
     },
     {
       "id": "check",
@@ -79,10 +160,19 @@
       "id": "evolve",
       "region": "Evolution",
       "actions": ["record"],
-      "modes": ["Labs"],
+      "modes": ["Labs", "Whole"],
       "handle": true,
       "when": "Someone other than the author measured a change, including an unseen case.",
       "command": "python -B evolve.py --db \"{cortex}\" EXPERIMENT"
+    },
+    {
+      "id": "absorb",
+      "region": "Capillary",
+      "actions": ["inventory"],
+      "modes": ["Whole"],
+      "handle": true,
+      "when": "Whole mode. Check whether existing skills already cover the method you used, before writing a new one.",
+      "command": "python -B capillary.py --db \"{regions}\" inventory --dir SKILLS_FOLDER"
     },
     {
       "id": "present",
@@ -90,6 +180,24 @@
       "actions": ["view", "render", "readme"],
       "when": "The user would benefit from seeing the project map, or DumbLabs capabilities changed.",
       "command": "python -B eidos.py --db \"{db}\" view PROJECT explore {Kosmos}"
+    },
+    {
+      "id": "style",
+      "region": "Aesthesis",
+      "actions": ["prefer", "usability", "profile"],
+      "modes": ["Whole"],
+      "handle": true,
+      "when": "Whole mode. The result has a look. Record look preferences and usability notes separately, then show the profile.",
+      "command": "python -B aesthesis.py --db \"{regions}\" profile --project NAME"
+    },
+    {
+      "id": "handoff",
+      "region": "Hermes",
+      "actions": ["brief"],
+      "modes": ["Whole"],
+      "handle": true,
+      "when": "Whole mode. Hand the result on with every claim's evidence.",
+      "command": "python -B hermes.py --db \"{regions}\" brief --findings FINDINGS.json --style concise"
     },
     {
       "id": "save",

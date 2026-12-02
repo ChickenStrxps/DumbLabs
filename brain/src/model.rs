@@ -133,10 +133,31 @@ impl Brain {
     pub fn look(&self, mode: &str, events: &[Event], now: i64) -> BTreeMap<&str, Look> {
         let plan = self.plan(mode, events);
         let next = plan.iter().find(|(_, settled)| settled.is_none()).map(|(step, _)| step.region.as_str());
+        // Find each built region's last event in one pass from the end, instead of one pass per region.
+        let index: HashMap<&str, usize> = self
+            .regions
+            .iter()
+            .enumerate()
+            .filter(|(_, region)| region.is_built())
+            .map(|(at, region)| (region.id.as_str(), at))
+            .collect();
+        let mut latest: Vec<Option<&Event>> = vec![None; self.regions.len()];
+        let mut missing = index.len();
+        for event in events.iter().rev() {
+            if missing == 0 {
+                break;
+            }
+            if let Some(&at) = index.get(event.region.as_str())
+                && latest[at].is_none()
+            {
+                latest[at] = Some(event);
+                missing -= 1;
+            }
+        }
         self.regions
             .iter()
-            .map(|region| {
-                let last = events.iter().rev().find(|event| region.is_built() && event.region == region.id);
+            .zip(latest)
+            .map(|(region, last)| {
                 let waiting = plan.iter().any(|(step, settled)| settled.is_none() && step.region == region.id);
                 let shown = match last {
                     // Nothing may make an unbuilt region look active, not even a recorded event.

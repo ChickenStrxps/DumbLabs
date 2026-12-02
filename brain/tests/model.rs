@@ -10,6 +10,28 @@ use darvis_brain::model::{Brain, Look, Proof, Shown, UNKNOWN_AFTER, family, road
 use darvis_brain::store::{Instance, State};
 use serde_json::{Value, json};
 
+/// The twelve regions built last. Before that they were Proposed, and a checkout without their files still is.
+const NEWER: [&str; 12] = [
+    "Telos", "Kairos", "Noesis", "Oracle", "Phronesis", "Praxis", "Hermes", "Aesthesis", "Capillary", "Shakespeare",
+    "Psychotic", "Alchemy",
+];
+
+/// Mark regions as not built, as Odyssey does when their files are missing.
+fn unbuild(brain: &mut Brain, ids: &[&str]) {
+    for id in ids {
+        brain.regions.iter_mut().find(|region| region.id == *id).expect("a real region").state = "Proposed".to_owned();
+    }
+}
+
+#[test]
+fn the_whole_mode_uses_every_region() {
+    let brain = Brain::new();
+    let mut used: BTreeSet<&str> = brain.plan("Whole", &[]).iter().map(|(step, _)| step.region.as_str()).collect();
+    used.insert("Odyssey"); // Odyssey starts every task.
+    assert_eq!(used.len(), 24, "{used:?}");
+    assert!(brain.regions.iter().all(|region| region.is_built()), "Every region in the registry is built");
+}
+
 fn read(lab: &Lab, id: &str) -> Instance {
     lab.report().instances.iter().find(|found| found.id == id).unwrap().as_ref().clone()
 }
@@ -68,7 +90,7 @@ fn states_come_from_the_real_roadmap() {
 
 #[test]
 fn the_plan_matches_the_recorder_after_every_command() {
-    for mode in ["Labs", "Stable"] {
+    for mode in ["Labs", "Stable", "Whole"] {
         let lab = Lab::new();
         let repo = lab.project("otter-app");
         let id = lab.init("a", &repo, &["--mode", mode]);
@@ -102,7 +124,9 @@ fn the_plan_matches_the_recorder_after_every_command() {
 #[test]
 fn real_events_give_each_region_its_own_state() {
     let (lab, ids) = Lab::demo();
-    let brain = Brain::new();
+    let mut brain = Brain::new();
+    // Odyssey reports a region as Proposed when its files are missing, so one region must show that.
+    unbuild(&mut brain, &["Telos"]);
     let task = read(&lab, &ids[0]);
     let now = task.last();
     let looks = brain.look(&task.mode, &task.events, now);
@@ -145,7 +169,8 @@ fn an_unbuilt_region_never_looks_active() {
     let lab = Lab::new();
     let repo = lab.project("otter-app");
     let id = lab.init("a", &repo, &[]);
-    let brain = Brain::new();
+    let mut brain = Brain::new();
+    unbuild(&mut brain, &NEWER);
     let unbuilt: Vec<&str> = brain.regions.iter().filter(|one| !one.is_built()).map(|one| one.id.as_str()).collect();
     assert_eq!(unbuilt.len(), 12);
     for region in &unbuilt {

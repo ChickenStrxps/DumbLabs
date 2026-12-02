@@ -234,7 +234,7 @@ def main():
     init = commands.add_parser("init")
     init.add_argument("--repo", required=True, type=Path)
     init.add_argument("--objective", required=True)
-    init.add_argument("--mode", choices=["Stable", "Labs", "Council", "Audit"], default="Stable")
+    init.add_argument("--mode", choices=["Stable", "Labs", "Council", "Audit", "Whole"], default="Stable")
     init.add_argument("--db", type=Path, default=cortex.DEFAULT_DB)
     init.add_argument("--parent", help="The instance that delegated this task")
     plan = commands.add_parser("roadmap")

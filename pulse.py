@@ -312,6 +312,9 @@ def plan(db, instance):
         if "{cortex}" in step["command"]:
             import cortex
             values["cortex"] = cortex.DEFAULT_DB.as_posix()
+        if "{regions}" in step["command"]:
+            import regions
+            values["regions"] = regions.DEFAULT_DB.as_posix()
         command = re.sub(r"\{(\w+)\}", lambda m: values.get(m[1], m[1].upper() + "_HANDLE"), step["command"])
         verb = "block" if step.get("always") else "skip"
         reasons = "|".join((*REASONS[verb], *(step.get("block", ()) if verb == "block" else ())))

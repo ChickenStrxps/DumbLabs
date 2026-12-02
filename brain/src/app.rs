@@ -930,7 +930,7 @@ impl App {
         let next = looks.iter().find(|(_, look)| look.next).map(|(id, _)| *id);
         let next = ran.zip(next).filter(|(from, to)| from != to);
         // With no task, show every step.
-        let mode = if found.is_some() { mode } else { "Labs" };
+        let mode = if found.is_some() { mode } else { "Whole" };
         let shown = Scenery { looks: &looks, path: &path, next, mode, now: moment };
         let frame = egui::Frame::new().fill(BACK).inner_margin(8.0);
         egui::CentralPanel::default().frame(frame).show(ui, |ui| self.views(ui, shown));

@@ -43,7 +43,11 @@
         "Intent-preserving delegation.",
         "Verification that completed work contributes to the requested outcome."
       ],
-      "state": "Proposed"
+      "state": "Experimental",
+      "paths": [
+        "telos.py",
+        "regions.py"
+      ]
     },
     {
       "id": "Odyssey",
@@ -106,7 +110,11 @@
         "Repeated-notification suppression.",
         "Appropriate timing for research and optimization."
       ],
-      "state": "Proposed"
+      "state": "Experimental",
+      "paths": [
+        "kairos.py",
+        "regions.py"
+      ]
     },
     {
       "id": "Cortex",
@@ -191,7 +199,11 @@
         "Performance attribution.",
         "Behavioral equivalence."
       ],
-      "state": "Proposed"
+      "state": "Experimental",
+      "paths": [
+        "noesis.py",
+        "regions.py"
+      ]
     },
     {
       "id": "Synapse",
@@ -292,7 +304,11 @@
         "Cross-project research reuse.",
         "Compact research references."
       ],
-      "state": "Proposed"
+      "state": "Experimental",
+      "paths": [
+        "oracle.py",
+        "regions.py"
+      ]
     },
     {
       "id": "Chimera",
@@ -356,7 +372,11 @@
         "Long-term usefulness.",
         "Alignment with user objectives."
       ],
-      "state": "Proposed"
+      "state": "Experimental",
+      "paths": [
+        "phronesis.py",
+        "regions.py"
+      ]
     },
     {
       "id": "Axiom",
@@ -415,7 +435,11 @@
         "Rollback.",
         "Execution evidence."
       ],
-      "state": "Proposed"
+      "state": "Experimental",
+      "paths": [
+        "praxis.py",
+        "regions.py"
+      ]
     },
     {
       "id": "Eidos",
@@ -471,7 +495,11 @@
         "Communication medium.",
         "Importance of uncertainty and limitations."
       ],
-      "state": "Proposed"
+      "state": "Experimental",
+      "paths": [
+        "hermes.py",
+        "regions.py"
+      ]
     },
     {
       "id": "Aesthesis",
@@ -494,7 +522,11 @@
         "Information density.",
         "Component relationships."
       ],
-      "state": "Proposed"
+      "state": "Experimental",
+      "paths": [
+        "aesthesis.py",
+        "regions.py"
+      ]
     },
     {
       "id": "Evolution",
@@ -612,7 +644,11 @@
         "A new cognitive subsystem.",
         "A genuinely new functional branch."
       ],
-      "state": "Proposed"
+      "state": "Experimental",
+      "paths": [
+        "capillary.py",
+        "regions.py"
+      ]
     },
     {
       "id": "Shakespeare",
@@ -650,7 +686,11 @@
         "Maintainability.",
         "Migration complexity."
       ],
-      "state": "Proposed"
+      "state": "Experimental",
+      "paths": [
+        "shakespeare.py",
+        "regions.py"
+      ]
     },
     {
       "id": "Metron",
@@ -771,7 +811,11 @@
         "Speculative computational architectures.",
         "Reconsidering previously rejected ideas under new conditions."
       ],
-      "state": "Proposed"
+      "state": "Experimental",
+      "paths": [
+        "psychotic.py",
+        "regions.py"
+      ]
     },
     {
       "id": "Alchemy",
@@ -798,7 +842,11 @@
         "Mathematical reformulation.",
         "Hybrid architectures."
       ],
-      "state": "Proposed"
+      "state": "Experimental",
+      "paths": [
+        "alchemy.py",
+        "regions.py"
+      ]
     }
   ],
   "delivery": [

@@ -10,7 +10,7 @@ their own jobs, so reuse them instead of rebuilding them here.
 
 ## What works today
 
-Checked on 2026-11-30. If a command disagrees with this table, trust the
+Checked on 2026-12-02. If a command disagrees with this table, trust the
 command and fix the table. Do not claim or call anything marked **Not yet**.
 
 | Part | Works today | Not yet |
@@ -30,6 +30,7 @@ command and fix the table. Do not claim or call anything marked **Not yet**.
 | **Eidos** | Compiles catalog views and README, checks manifest drift and remembers explicit presentation choices | Measured comprehension and satisfaction |
 | **DumbMCP** | A host can publish individual campaigns, Eidos views, catalog pages, Cortex findings and pinned Synapse evidence to a real T3 reader via SDK | Native registration in ordinary T3 threads and remote mutation approval |
 | **DumbMCP thread tools** | When added to a client, gives a thread read-only `cortex.find`, `cortex.read` and `darvis.status`. Two agent threads used an earlier version through a temporary entry. The current version has only passed local tests. | Permanent setup, more than one kind of client, restart tests or measured startup cost |
+| **Whole-brain regions** (Telos, Kairos, Noesis, Oracle, Phronesis, Praxis, Hermes, Aesthesis, Capillary, Shakespeare, Psychotic, Alchemy) | Small local first versions with unit tests. Each records through Pulse and saves to `%LOCALAPPDATA%\DumbLabs\Regions\regions.sqlite`. Whole mode lists them as steps. | Use outside Whole mode, learned judgment (Psychotic and Alchemy apply fixed operators), fetching research (Oracle only cites text you saved), or more than one machine |
 | **Releases** | Packaging and channel code | Installed Stable or Labs builds, a `labs` branch, a running nightly, or tested upgrade and rollback |
 
 ## Modes
@@ -43,6 +44,7 @@ asked for a runtime version, say that none is installed.
 | **Labs** | Threads the user calls optimization, hill-climb or experimental | Measure a baseline, change one thing, then compare on cases that were not used to build it. Keep only measured gains. Report rejected experiments too. |
 | **Council** | When the user asks for a council | Use the council skill they named, with its own roster. Do not start one unasked unless a Chimera trial supports it. |
 | **Audit** | Independent checks of correctness, security or evidence | Do not edit. Report findings with evidence. |
+| **Whole** | When the user asks to see every region in one task | Start with `odyssey.py init --mode Whole` and follow `pulse.py next`. Skip a step that does not fit, with its reason, instead of faking a run. |
 
 The user switches with "DARVIS, enter Labs mode", or the same phrase with
 another mode name. A mode never expands the task or grants permission.

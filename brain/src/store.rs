@@ -328,7 +328,7 @@ impl Store {
             id: id.to_owned(),
             source: self.source.clone(),
             project: name(&found["project"], 80)?,
-            mode: ["Stable", "Labs", "Council", "Audit"].into_iter().find(|mode| found["mode"] == **mode)?.to_owned(),
+            mode: ["Stable", "Labs", "Council", "Audit", "Whole"].into_iter().find(|mode| found["mode"] == **mode)?.to_owned(),
             parent,
             started: time(&found["started"])?,
             events: Vec::new(),
