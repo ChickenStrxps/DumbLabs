@@ -97,7 +97,13 @@ def campaign_view(catalog, view, summary):
 
 def readme():
     data = json.loads((ROOT/"docs/capabilities.json").read_text(encoding="utf-8-sig"))
-    lines = ["# DumbLabs", "", data["summary"], "", "| System | Status | Capability |", "| --- | --- | --- |"]
+    lines = ["# DumbLabs", "", data["summary"], ""]
+    if "image" in data:
+        path, alt = data["image"]
+        if not (ROOT/path).is_file():
+            raise ValueError(f"Missing README image: {path}")
+        lines += [f"![{alt}]({path})", ""]
+    lines += ["| System | Status | Capability |", "| --- | --- | --- |"]
     capability_rows = [dict(id="system:"+name, kind="tool", depends=[source],
                             name=name, status=status, detail=detail)
                        for name, status, detail, source in data["systems"]]
@@ -113,6 +119,8 @@ def readme():
         if status not in {"Implemented", "Prototype"}:
             raise ValueError(f"Invalid capability evidence for {name}")
         lines.append(f"| [{name}]({source}) | {status} | {detail} |")
+    for heading, *body in data.get("sections", []):
+        lines += ["", f"## {heading}", "", *body]
     return "\n".join(lines + ["", data["links"], ""])
 
 
