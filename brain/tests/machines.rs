@@ -117,17 +117,20 @@ fn the_view_matches_the_other_machine_and_catches_up_once() {
 #[test]
 fn only_activity_is_sent_and_the_sender_leaves_with_the_app() {
     let (lab, _) = Lab::demo();
-    let mut sessions = Vec::new();
+    let (mut sessions, mut places) = (Vec::new(), Vec::new());
     lab.edit(|db| {
         put(db, &json!({"contract": "other/v1", "path": "secret-path"}));
         let mut query = db.prepare("SELECT session FROM instances WHERE session IS NOT NULL").unwrap();
         sessions = query.query_map([], |row| row.get::<_, String>(0)).unwrap().map(Result::unwrap).collect();
+        let mut query = db.prepare("SELECT place FROM places").unwrap();
+        places = query.query_map([], |row| row.get::<_, String>(0)).unwrap().map(Result::unwrap).collect();
     });
-    assert!(!sessions.is_empty());
+    assert!(!sessions.is_empty() && !places.is_empty());
     let before = std::fs::read(lab.database()).unwrap();
     let (sent, mut child) = lines(&lab, None);
     let text = sent.join("\n");
     assert!(sessions.iter().all(|session| !text.contains(session)), "A session hash was sent");
+    assert!(places.iter().all(|place| !text.contains(place)), "A place hash was sent");
     for private in ["secret-path", "private words", "session", lab.root.file_name().unwrap().to_str().unwrap()] {
         assert!(!text.contains(private), "{private} was sent");
     }

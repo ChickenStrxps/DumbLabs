@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import zipfile
+import zlib
 
 REPOSITORY = "ChickenStrxps/DumbLabs"
 WORKFLOW = ".github/workflows/darvis-activity.yml"
@@ -79,7 +80,9 @@ def main():
         parser.error("run ID must be positive")
     try:
         sys.stdout.buffer.write(database(args.run))
-    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError, zipfile.BadZipFile) as error:
+    # A bad response can also be null, too deeply nested, encrypted, damaged or compressed in an unknown way.
+    except (OSError, subprocess.TimeoutExpired, ValueError, LookupError, TypeError, AttributeError, RuntimeError,
+            EOFError, zipfile.BadZipFile, zlib.error) as error:
         sys.exit(f"GitHub activity import failed. {error}")
 
 

@@ -72,8 +72,8 @@
       "id": "check",
       "region": "Axiom",
       "actions": ["review"],
-      "when": "You committed a change, or your answer relies on committed text. Reuse the file and text from Synapse. This works in any Git project.",
-      "command": "python -B axiom.py --repo REPO checkpoint \"WHAT MUST STAY TRUE\" FILE TEXT LINES > CLAIMS, then python -B axiom.py --repo REPO review < CLAIMS"
+      "when": "You committed a change, or your answer relies on committed text. Reuse the file and text from Synapse. This works in any local Git project. The laptop only rechecks DumbLabs.",
+      "command": "python -B axiom.py --repo REPO checkpoint \"WHAT MUST STAY TRUE\" FILE TEXT LINES > CLAIMS, then python -B axiom.py --repo REPO review CLAIMS"
     },
     {
       "id": "evolve",
@@ -82,7 +82,7 @@
       "modes": ["Labs"],
       "handle": true,
       "when": "Someone other than the author measured a change, including an unseen case.",
-      "command": "python -B evolve.py --db \"{cortex}\" < EXPERIMENT"
+      "command": "python -B evolve.py --db \"{cortex}\" EXPERIMENT"
     },
     {
       "id": "present",
@@ -94,11 +94,12 @@
     {
       "id": "save",
       "always": true,
+      "block": ["given-to-lead", "nothing-new", "told-not-to"],
       "region": "Cortex",
       "actions": ["save"],
       "handle": true,
-      "when": "Every task, before the final answer. Save reusable findings, failures, rejected ideas and open questions, with evidence.",
-      "command": "python -B cortex.py save < FINDING, then python -B cortex.py read HANDLE"
+      "when": "Every task, before the final answer. Save reusable findings, failures, rejected ideas and open questions, with evidence. Child agents give theirs to the lead instead, and block this step with given-to-lead.",
+      "command": "python -B cortex.py save FINDING, then python -B cortex.py read HANDLE"
     }
   ]
 }

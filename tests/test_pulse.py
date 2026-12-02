@@ -522,6 +522,266 @@ class PulseTest(unittest.TestCase):
             if text:
                 self.assertNotIn(text.lower().encode(), saved, text)
 
+    # Findings from the independent review
+
+    def settled(self, **settings):
+        return self.state(**settings)["settled"]
+
+    def wrapped(self, region, *args, **settings):
+        return self.tool("pulse.py", "run", region, "--db", self.root / "shared.sqlite", *args, **settings)
+
+    def test_no_form_of_help_is_recorded_through_pulse(self):
+        for region, action in (("Homeostasis", "run"), ("Sisyphus", "apply"), ("Aisthesis", "consume")):
+            for flag in ("-h", "--help", "--hel", "--h", "-hh"):
+                self.assertIn("usage:", self.wrapped(region, action, flag).stdout)
+            self.wrapped(region, action, ok=False)
+        self.assertFalse(self.brain.exists())
+
+    def test_homeostasis_settles_only_when_it_hashes_a_file(self):
+        self.init("--mode", "Labs")
+        self.wrapped("Homeostasis", "configure", "demo", "trial", "100", "100", "100")
+        for job in ("cancelled", "stuck", "real"):
+            self.wrapped("Homeostasis", "reserve", "demo", "trial", job, self.repo / "a.txt", "20")
+        self.wrapped("Homeostasis", "cancel", "cancelled")
+        with closing(sqlite3.connect(self.root / "shared.sqlite")) as db, db:
+            db.execute("UPDATE home_work SET state='running' WHERE id='stuck'")
+        for job in ("cancelled", "stuck"):
+            self.wrapped("Homeostasis", "run", job)
+            self.assertNotIn("limit", self.settled())
+        done = self.wrapped("Homeostasis", "run", "real")
+        self.assertEqual(json.loads(done.stdout)["state"], "finished")
+        self.assertEqual(self.settled()["limit"], "done")
+        # Another task cannot use that finished work as its own.
+        self.init("--mode", "Labs", thread="two")
+        self.assertEqual(self.wrapped("Homeostasis", "run", "real", thread="two").stdout, done.stdout)
+        self.assertNotIn("limit", self.settled(thread="two"))
+
+    def test_sisyphus_and_aisthesis_settle_only_on_real_results(self):
+        def apply(campaign, action, **settings):
+            args = (campaign, action, "--actor", "local")
+            approval = json.loads(self.wrapped("Sisyphus", "preview", *args, **settings).stdout)["approval"]
+            again = lambda **other: self.wrapped("Sisyphus", "apply", *args, "--approval", approval, **other)
+            return again(**settings), again
+
+        self.init("--mode", "Labs")
+        prepare = ("prepare", self.repo, "demo", "python", "a.txt", "otter")
+        campaign = json.loads(self.wrapped("Sisyphus", *prepare).stdout)["campaign"]
+        self.wrapped("Aisthesis", "grant", "watcher", campaign, "step.complete", "step.running")
+        apply(campaign, "start")
+        self.wrapped("Aisthesis", "consume", "watcher")
+        self.assertEqual(self.settled(), {})
+        done, again = apply(campaign, "step")
+        self.assertIn("receipt", json.loads(done.stdout)["results"][-1])
+        self.assertEqual(self.settled(), {"climb": "done"})
+        self.assertTrue(json.loads(self.wrapped("Aisthesis", "consume", "watcher").stdout)["observations"])
+        self.assertEqual(self.settled(), {"climb": "done", "observe": "done"})
+        # Another task cannot repeat the request and count its result.
+        self.init("--mode", "Labs", thread="two")
+        again(thread="two")
+        self.assertEqual(self.settled(thread="two"), {})
+
+        # Pausing a campaign does no step, even though its result still shows an earlier receipt.
+        self.init("--mode", "Labs", thread="pause")
+        pausing = json.loads(self.wrapped("Sisyphus", "prepare", self.repo, "demo", "python", "a.txt", "otter", "heron",
+                                          thread="two").stdout)["campaign"]
+        apply(pausing, "start", thread="two")
+        apply(pausing, "step", thread="two")
+        paused, _ = apply(pausing, "checkpoint", thread="pause")
+        self.assertIn("receipt", json.loads(paused.stdout)["results"][-1])
+        self.assertEqual(self.settled(thread="pause"), {})
+
+        self.init("--mode", "Labs", thread="three")
+        other = self.make("moved")
+        failing = json.loads(self.wrapped("Sisyphus", "prepare", other, "demo", "python", "a.txt", "badger",
+                                          thread="three").stdout)["campaign"]
+        apply(failing, "start", thread="three")
+        other.rename(self.root / "gone")
+        done, _ = apply(failing, "step", thread="three")
+        self.assertIn("failure", json.loads(done.stdout)["results"][-1])
+        self.assertEqual(self.lit()[-1], ("Sisyphus", None, "failed"))
+        self.assertEqual(self.settled(thread="three"), {})
+
+    def test_a_child_with_its_parents_thread_id_never_takes_the_thread(self):
+        parent = self.init()["instance"]
+        child = self.init("--parent", parent)["instance"]
+        grandchild = self.init("--parent", child, DARVIS_INSTANCE=child)["instance"]
+        self.assertEqual(self.find().handoff["instance"], parent)
+        for one in (child, grandchild):
+            self.assertEqual(self.find(DARVIS_INSTANCE=one).handoff["instance"], one)
+        own = self.init("--parent", parent, thread="own")["instance"]
+        self.assertEqual(self.find(thread="own").handoff["instance"], own)
+
+    def test_a_failed_init_leaves_the_running_task_in_place(self):
+        task = self.init()["instance"]
+        failed = self.tool("odyssey.py", "init", "--repo", self.root / "missing", "--objective", "x",
+                           "--db", self.cortex, ok=False)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIsNone(failed.handoff)
+        self.assertIn(("Odyssey", "init", "failed"), self.lit())
+        self.assertEqual(self.find().handoff["instance"], task)
+
+    def test_projects_with_one_name_are_told_apart_by_place(self):
+        def checkpoint(repo):
+            return self.tool("axiom.py", "--repo", repo, "checkpoint", "stays", "a.txt", "otter", "1").handoff["instance"]
+
+        one = self.make("one", "https://person:hunter2@example.invalid/owner-one/app.git")
+        same = self.make("same", "git@example.invalid:owner-one/app")
+        other = self.make("other", "https://example.invalid/owner-two/app")
+        subprocess.run(["git", "-C", str(one), "worktree", "add", "-q", str(self.root / "tree")],
+                       check=True, capture_output=True)
+        first = checkpoint(one)
+        self.assertEqual([checkpoint(same), checkpoint(self.root / "tree")], [first, first])
+        second = checkpoint(other)
+        self.assertNotEqual(second, first)
+        self.assertEqual([self.instance(i)["project"] for i in (first, second)], ["app", "app"])
+        self.assertNotEqual(pulse.identity(self.root), pulse.identity(self.brain))
+        # The address is hashed with the instance, and the hash is in no record.
+        for instance, place in self.rows("SELECT instance, place FROM places"):
+            self.assertRegex(place, "^[0-9a-f]{64}$")
+            self.assertEqual(self.rows("SELECT COUNT(*) FROM artifacts WHERE instr(payload, ?)", place), [(0,)])
+        self.assertNotIn(b"owner-one", self.pack())
+        # An instance saved before places existed still joins by name.
+        with closing(sqlite3.connect(self.brain / "brain.sqlite")) as db, db:
+            db.execute("DROP TABLE places")
+        self.assertEqual(checkpoint(one), second)
+
+    def test_a_project_name_never_comes_from_a_host_or_home_folder(self):
+        for n, remote in enumerate(("https://host.invalid/TOKENMARK", "host.invalid:TOKENMARK",
+                                    "ssh://git@host.invalid:22/TOKENMARK", "https://TOKENMARK@host.invalid/",
+                                    "git@host.invalid:/TOKENMARK.git", "//host.invalid/TOKENMARK", "/TOKENMARK",
+                                    "git+ssh://host.invalid/TOKENMARK", "TOKENMARK",
+                                    "https://host.invalid/owner/app?key=TOKENMARK")):
+            self.assertEqual(pulse.project(self.make(f"plain{n}", remote)), f"plain{n}", remote)
+        for n, remote in enumerate(("https://host.invalid/owner/App.git/", "host.invalid:owner/App", "C:/work/App",
+                                    "ssh://git@host.invalid:22/group/owner/App.git")):
+            self.assertEqual(pulse.project(self.make(f"named{n}", remote)), "App", remote)
+        home = self.make("person")
+        with mock.patch.object(Path, "home", return_value=home):
+            self.assertEqual(pulse.project(home), "No project")
+
+    def test_a_closed_stderr_never_moves_text_to_stdout(self):
+        expected = self.find(DARVIS_BRAIN="off").stdout
+        run = ("import runpy, sys; sys.stderr = None; sys.argv = sys.argv[1:]; "
+               "sys.path.insert(0, sys.argv.pop(0)); runpy.run_path(sys.argv[0], run_name='__main__')")
+        (self.root / "file").write_text("x", encoding="utf8")
+        for brain in (self.brain, self.root / "file"):
+            env = {k: v for k, v in os.environ.items() if k not in (*pulse.SESSION, "DARVIS_INSTANCE")}
+            done = subprocess.run([sys.executable, "-B", "-c", run, str(ROOT), str(ROOT / "cortex.py"), "--db",
+                                   self.cortex, "find", "otter", "valve"], capture_output=True, text=True, timeout=60,
+                                  env={**env, "DARVIS_BRAIN": str(brain), "T3CODE_THREAD_ID": "closed"})
+            self.assertEqual((done.stdout, done.returncode), (expected, 0))
+        self.assertEqual(len(self.signals()), 2)
+
+    def test_quiet_hides_handoffs_and_problems_but_still_records(self):
+        self.assertEqual(self.find(DARVIS_QUIET="1").stderr, "")
+        self.assertEqual(len(self.signals()), 2)
+        (self.root / "file").write_text("x", encoding="utf8")
+        self.assertEqual(self.find(DARVIS_QUIET="1", DARVIS_BRAIN=str(self.root / "file")).stderr, "")
+
+    def test_a_new_database_appears_only_when_it_is_ready(self):
+        # Each process must find either no database or one that is already in write-ahead mode.
+        seen, link = [], os.link
+
+        def check(draft, path):
+            with closing(sqlite3.connect(draft)) as db:
+                seen.append((db.execute("PRAGMA journal_mode").fetchone()[0],
+                             db.execute("PRAGMA user_version").fetchone()[0], Path(path).exists()))
+            link(draft, path)
+
+        with mock.patch.dict(os.environ, {"DARVIS_BRAIN": str(self.brain)}), mock.patch.object(os, "link", check):
+            with pulse.opened():
+                pass
+        self.assertEqual(seen, [("wal", pulse.VERSION, False)])
+        self.assertEqual([p.name for p in self.brain.iterdir() if "-" in p.name and "brain.sqlite-" not in p.name], [])
+        # A drive without hard links still gets a database.
+        other = self.root / "other"
+        with mock.patch.dict(os.environ, {"DARVIS_BRAIN": str(other)}), mock.patch.object(os, "link", side_effect=OSError):
+            with pulse.opened() as db:
+                self.assertEqual(db.execute("PRAGMA journal_mode").fetchone()[0], "wal")
+
+    def test_files_are_read_before_the_database_is_locked(self):
+        events, saving, repository = [], pulse.saving, pulse.repository
+
+        @pulse.contextmanager
+        def locked(db):
+            with saving(db):
+                events.append("lock")
+                yield
+            events.append("unlock")
+
+        def reading(folder):
+            events.append("read")
+            return repository(folder)
+
+        env = {"DARVIS_BRAIN": str(self.brain), "T3CODE_THREAD_ID": "files"}
+        with mock.patch.dict(os.environ, env), mock.patch.object(pulse, "saving", locked), \
+                mock.patch.object(pulse, "repository", reading), mock.patch.object(pulse, "running", []):
+            pulse.start("Axiom", "checkpoint", self.repo)
+            pulse.running.clear()
+            first = len(events)
+            pulse.start("Axiom", "checkpoint", self.make("second"))
+        for part in (events[:first], events[first:]):
+            last = len(part) - 1 - part[::-1].index("read")
+            self.assertLess(last, max(n for n, e in enumerate(part) if e == "lock"))
+            self.assertNotIn("read", part[max(n for n, e in enumerate(part) if e == "lock"):])
+
+    def test_save_has_its_own_reasons_and_other_steps_cannot_use_them(self):
+        self.init()
+        for why in ("given-to-lead", "nothing-new", "told-not-to"):
+            self.assertIn("cannot use", self.tool("pulse.py", "block", "recall", "--why", why, ok=False).stderr)
+            self.assertNotEqual(self.tool("pulse.py", "skip", "save", "--why", why, ok=False).returncode, 0)
+        self.assertNotEqual(self.tool("pulse.py", "skip", "save", "--why", "not-needed", ok=False).returncode, 0)
+        self.tool("pulse.py", "block", "save", "--why", "given-to-lead")
+        self.assertEqual(self.settled()["save"], "blocked")
+
+    def test_tools_read_files_that_either_shell_wrote(self):
+        claim = self.tool("axiom.py", "--repo", self.repo, "checkpoint", "caf\u00e9", "a.txt", "otter", "1").stdout
+        finding = json.dumps({**FINDING, "claim": "otter caf\u00e9 \u2713"}, ensure_ascii=False)
+        trial = {"case": "one", "kind": "incident", "baseline": 2, "candidate": 1, "correct": True}
+        packet = json.dumps({"tree": "0" * 40, "mode": "regevolve", "target": "t", "change": "caf\u00e9", "metric": "m",
+                             "evaluator": "e", "parents": [], "trials": [trial, {**trial, "case": "two", "kind": "holdout"}]},
+                            ensure_ascii=False)
+        path, handles = self.root / "input file.json", set()
+        for encoding in ("utf-8", "utf-8-sig", "utf-16", "utf-16-be"):
+            mark = b"\xfe\xff" if encoding == "utf-16-be" else b""
+
+            def put(text):
+                path.write_bytes(mark + text.encode(encoding))
+                return path
+
+            review = self.tool("axiom.py", "--repo", self.repo, "review", put(claim))
+            self.assertFalse(any(r["needs_review"] for r in json.loads(review.stdout).values()))
+            saved = json.loads(self.tool("cortex.py", "--db", self.cortex, "save", put(finding)).stdout)["handle"]
+            shown = json.loads(self.tool("cortex.py", "--db", self.cortex, "read", saved).stdout)
+            self.assertEqual(shown["claim"], "otter caf\u00e9 \u2713")
+            handles.add(json.loads(self.tool("evolve.py", "--db", self.cortex, put(packet)).stdout)["handle"])
+        self.assertEqual(len(handles), 1)
+
+    def test_check_reports_data_that_is_not_text_and_records_outside_history(self):
+        self.find()
+        data = self.pack()
+        for sql in ("UPDATE artifacts SET payload=CAST(payload AS BLOB)",
+                    "INSERT INTO artifacts VALUES ('" + synapse.digest({"x": 1}) + "', '{\"x\":1}')"):
+            self.put(data)
+            with closing(sqlite3.connect(self.brain / "brain.sqlite")) as db, db:
+                db.execute(sql)
+            done = self.tool("pulse.py", "check", ok=False)
+            self.assertEqual((done.returncode, "Traceback" in done.stderr), (1, False))
+            self.assertTrue(json.loads(done.stdout)["problems"])
+
+    def test_an_action_is_saved_only_if_the_circuit_names_it(self):
+        # A pinned tool could gain an action that takes private text, so only listed names are saved.
+        spec = pulse.circuit()
+        spec["scripts"]["Homeostasis"]["actions"].remove("configure")
+        env = {"DARVIS_BRAIN": str(self.brain), "T3CODE_THREAD_ID": "listed"}
+        args = ["--db", str(self.root / "shared.sqlite"), "configure", "demo", "trial", "100", "100", "100"]
+        with mock.patch.dict(os.environ, env), mock.patch.object(pulse, "circuit", return_value=spec), \
+                mock.patch.object(sys, "argv", list(sys.argv)), mock.patch.object(sys, "stdout", pulse.Copy(open(os.devnull, "w"))), \
+                mock.patch.object(pulse.atexit, "register"):
+            self.addCleanup(sys.stdout.stream.close)
+            pulse.run("Homeostasis", args)
+        self.assertEqual(self.lit(), [("Homeostasis", None, "working"), ("Homeostasis", None, "done")])
+
     def test_save_help_shows_the_finding_format(self):
         shown = self.tool("cortex.py", "save", "--help").stdout
         for field in ("project", "claim", "status", "evidence", "next", "tags", "supersedes", "proven"):

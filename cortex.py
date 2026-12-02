@@ -172,8 +172,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--db", type=Path, default=DEFAULT_DB, help="Default: %(default)s")
     sub = parser.add_subparsers(dest="action", required=True)
-    sub.add_parser("save", help="Save one finding from standard input", description=__doc__,
-                   formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub.add_parser("save", help="Save one finding from a file or standard input", description=__doc__,
+                   formatter_class=argparse.RawDescriptionHelpFormatter).add_argument("file", nargs="?")
     sub.add_parser("find", help="Search current findings and experiments").add_argument("words", nargs="+")
     sub.add_parser("read", help="Show one full record").add_argument("handle")
     sub.add_parser("misses", help="List searches that still find nothing")
@@ -184,7 +184,7 @@ def main():
     with closing(sqlite3.connect(args.db, timeout=15)) as db:
         initialize(db)
         if args.action == "save":
-            return save(db, json.loads(sys.stdin.buffer.read().decode("utf-8-sig")))
+            return save(db, json.loads(synapse.source(args.file)))
         if args.action == "find":
             return find(db, " ".join(args.words))
         if args.action == "read":

@@ -66,7 +66,8 @@ def main():
     awake.add_argument("expected", type=int, help="Expected number of matching lines")
     commands.add_parser("claim", help="Like checkpoint, but reads JSON from stdin: objective, path, literal and "
                         "expected. Any quotes or backslashes survive.")
-    sleep = commands.add_parser("review", help="Review checkpoint JSON lines from stdin")
+    sleep = commands.add_parser("review", help="Review checkpoint JSON lines from a file or stdin")
+    sleep.add_argument("file", nargs="?")
     sleep.add_argument("--hours", type=int, choices=range(5, 9), default=8)
     args = parser.parse_args()
     pulse.start("Axiom", args.command, args.repo)
@@ -79,7 +80,7 @@ def main():
             raise ValueError("Supply expected as a whole number")
         result = checkpoint(args.repo, claim["objective"], claim["path"], claim["literal"], claim["expected"], now)
     else:
-        result = review(args.repo, sys.stdin, now, args.hours)
+        result = review(args.repo, synapse.source(args.file).splitlines() if args.file else sys.stdin, now, args.hours)
     print(json.dumps(result, sort_keys=True))
     # A review passes only if it checked something and nothing needs attention.
     return args.command != "review" or bool(result) and not any(r["needs_review"] for r in result.values())

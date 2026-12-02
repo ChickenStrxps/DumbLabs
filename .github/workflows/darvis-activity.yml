@@ -41,6 +41,7 @@ jobs:
               db.execute("VACUUM INTO ?", (str(output),))
           with closing(sqlite3.connect(output)) as db:
               db.execute("UPDATE instances SET session = NULL")
+              db.execute("DROP TABLE IF EXISTS places")
               db.commit()
               db.execute("VACUUM")
               events = db.execute("SELECT a.payload FROM signals s JOIN artifacts a ON a.handle = s.event")

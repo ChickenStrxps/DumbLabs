@@ -8,6 +8,7 @@ import re
 import secrets
 import sqlite3
 import subprocess
+import sys
 import time
 
 CONTRACT = "literal-lines/v1"
@@ -17,6 +18,12 @@ MAX_BLOB = 2 * 1024 * 1024
 
 def canonical(obj):
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+
+
+def source(path=None):
+    """Read text from a file, or from standard input. Windows PowerShell's > writes UTF-16."""
+    data = Path(path).read_bytes() if path else sys.stdin.buffer.read()
+    return data.decode("utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
 
 
 def digest(obj):

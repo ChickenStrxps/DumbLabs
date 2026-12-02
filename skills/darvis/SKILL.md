@@ -57,6 +57,10 @@ instance, and each tool's handoff names the next region.
    python -B pulse.py block STEP[,STEP] --why unavailable
    ```
 
+   Every task needs `save`. If there is nothing to save, block it with
+   `nothing-new`. Use `told-not-to` if you were told not to save. Child agents
+   give their findings to the lead, then use `given-to-lead`.
+
    Never run a tool only to light up its region. You can skip several steps in
    one call, but read each `when` first: `python -B pulse.py next`. That command
    also shows the settled steps and the handles to pass on.
@@ -76,7 +80,14 @@ command starts a new instance, the client does not share its ID. Set
 project's `--repo` starts a linked instance for that project. If you only need
 its evidence for this task, set `DARVIS_INSTANCE` for that command. Give a child
 agent your `instance`. It starts its own with `--parent INSTANCE`, then sets
-`DARVIS_INSTANCE` to its own in every command.
+`DARVIS_INSTANCE` to its own in every command. A child with its parent's thread
+ID is never found by that ID, so without `DARVIS_INSTANCE` its work is recorded
+as the parent's.
+
+**Commands in PowerShell.** The commands work in Bash and Windows PowerShell 5.1.
+Don't redirect stderr there. If `$ErrorActionPreference` is `Stop`, the handoff
+would end the script. A script that must redirect it can set `DARVIS_QUIET=1`
+while it runs the tool. This hides the handoff, so run `pulse.py next` after it.
 
 **Hill climbing.** Run the loop here in Labs mode: measure a baseline, change one
 thing, then check it on unseen cases. Keep only measured gains. Do not load the

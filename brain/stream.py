@@ -1,7 +1,7 @@
 """Print this machine's new DARVIS activity as JSON lines until the reader leaves.
 
 The app sends this file over SSH, so it uses only Python's standard library and runs on its own.
-It never writes to the database. It sends only the records that show activity, and never session hashes.
+It never writes to the database. It sends only the records that show activity, and never session or place hashes.
 """
 
 import json
