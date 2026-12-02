@@ -47,7 +47,8 @@ def refine_args(p):
     p.add_argument("--index", type=int, required=True)
     p.add_argument("--baseline", type=float, required=True)
     p.add_argument("--direction", choices=["lower", "higher"], required=True)
-    p.add_argument("--margin", type=float, default=0.05)
+    p.add_argument("--margin", type=float, default=0.05,
+                   help="Fraction of the baseline the value must beat: 0.05 means 5%%. Default: 0.05")
     p.add_argument("--constraint", action="append", required=True)
 
 

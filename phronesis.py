@@ -1,7 +1,7 @@
 """Phronesis: weigh options by benefit, cost and risk, keeping the uncertainty.
 
   python phronesis.py weigh --objective TEXT --options OPTIONS.json
-  python phronesis.py outcome DECISION --value NUMBER --note TEXT
+  python phronesis.py outcome DECISION --value NUMBER [--option NAME] --note TEXT
 
 OPTIONS.json is a list of {"name", "benefit": [low, high], "cost", "risk": 0-1, "reversible": true|false}, all in
 the same units. Value is benefit times (1 - risk) minus cost, as a range. The pick has the highest middle value; a
@@ -46,11 +46,16 @@ def weigh(db, args):
 
 def outcome(db, args):
     card = regions.load(db, args.decision, REGION, "decision")
-    picked = next(o for o in card["options"] if o["name"] == card["pick"])
-    low, high = picked["value"]
-    handle = regions.save(db, REGION, "outcome", decision=args.decision, value=args.value, note=args.note,
-                          within=low <= args.value <= high)
-    return {"handle": handle, "predicted": picked["value"], "actual": args.value, "within": low <= args.value <= high}
+    name = args.option or card["pick"]
+    measured = next((o for o in card["options"] if o["name"] == name), None)
+    if not measured:
+        raise ValueError(f"No option named {name}")
+    low, high = measured["value"]
+    within = low <= args.value <= high
+    handle = regions.save(db, REGION, "outcome", decision=args.decision, option=name, picked=name == card["pick"],
+                          value=args.value, note=args.note, within=within)
+    return {"handle": handle, "option": name, "picked": name == card["pick"], "predicted": measured["value"],
+            "actual": args.value, "within": within}
 
 
 def weigh_args(p):
@@ -60,7 +65,8 @@ def weigh_args(p):
 
 def outcome_args(p):
     p.add_argument("decision")
-    p.add_argument("--value", type=float, required=True)
+    p.add_argument("--value", type=float, required=True, help="Measured value, in the same units as the options")
+    p.add_argument("--option", help="The option that was measured. Default: the pick")
     p.add_argument("--note", required=True)
 
 

@@ -125,7 +125,12 @@ class Regions(unittest.TestCase):
         self.assertEqual(self.tool("phronesis.py", "weigh", "--objective", "o", "--options", swapped)
                          ["cheaper_alternatives"], [])  # The pick is already the cheaper one.
         outcome = self.tool("phronesis.py", "outcome", decision["handle"], "--value", 70, "--note", "measured")
-        self.assertFalse(outcome["within"])
+        self.assertEqual((outcome["option"], outcome["picked"], outcome["within"]), ("queue model", True, False))
+        other = self.tool("phronesis.py", "outcome", decision["handle"], "--value", 40, "--option", "agent model",
+                          "--note", "measured the runner-up")
+        self.assertEqual((other["picked"], other["predicted"], other["within"]), (False, [18.0, 50.0], True))
+        self.assertIn("No option", self.tool("phronesis.py", "outcome", decision["handle"], "--value", 1, "--option",
+                                             "nope", "--note", "n", ok=False))
         bad = self.file("bad.json", [{"name": "x", "benefit": [5, 1], "cost": 0, "risk": 0}, {"name": "y",
                                      "benefit": [1, 2], "cost": 0, "risk": 0}])
         self.assertIn("Invalid", self.tool("phronesis.py", "weigh", "--objective", "o", "--options", bad, ok=False))

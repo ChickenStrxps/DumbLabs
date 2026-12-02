@@ -91,7 +91,7 @@
       "actions": ["claim", "deliver"],
       "handle": true,
       "when": "Your work relies on exact text in a committed file. Other workers can reuse the answer, and Axiom can check it later.",
-      "command": "python -B synapse.py --db \"{db}\" claim --worker NAME --repo REPO --path FILE --literal TEXT"
+      "command": "python -B synapse.py --db \"{db}\" claim --worker NAME --repo REPO --path FILE --literal TEXT, then python -B synapse.py --db \"{db}\" deliver --repo REPO --task TASK --token TOKEN with the task and token the claim printed"
     },
     {
       "id": "compare",
