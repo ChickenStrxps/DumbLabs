@@ -97,9 +97,15 @@ def save(db, finding):
 
 
 def read(db, handle):
-    row = db.execute("SELECT payload FROM artifacts WHERE handle=?", (handle,)).fetchone()
-    if not row:
+    # A unique prefix (as find and save results are often quoted, e.g. "c69e08b1...") also works.
+    handle = handle.rstrip(".…").lower()
+    rows = db.execute("SELECT handle FROM artifacts WHERE handle LIKE ? LIMIT 2", (handle + "%",)).fetchall() if len(handle) >= 6 else []
+    if len(rows) > 1:
+        raise ValueError("Handle prefix matches more than one record; give more characters")
+    if not rows:
         raise ValueError("Unknown handle")
+    handle = rows[0][0]
+    row = db.execute("SELECT payload FROM artifacts WHERE handle=?", (handle,)).fetchone()
     payload = json.loads(row[0])
     if synapse.digest(payload) != handle:
         raise ValueError("Saved record does not match its handle")
@@ -167,9 +173,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--db", type=Path, default=DEFAULT_DB, help="Default: %(default)s")
     sub = parser.add_subparsers(dest="action", required=True)
-    sub.add_parser("save", help="Save one finding from standard input")
+    sub.add_parser("save", help="Save one finding from standard input", formatter_class=argparse.RawDescriptionHelpFormatter,
+                   description=__doc__[__doc__.index("save reads"):__doc__.index("find also returns")])
     sub.add_parser("find", help="Search current findings and experiments").add_argument("words", nargs="+")
-    sub.add_parser("read", help="Show one full record").add_argument("handle")
+    sub.add_parser("read", help="Show one full record").add_argument("handle", help="Full handle or a unique prefix of 6+ characters")
     sub.add_parser("misses", help="List searches that still find nothing")
     args = parser.parse_args()
     args.db.parent.mkdir(parents=True, exist_ok=True)
