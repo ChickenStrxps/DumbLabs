@@ -29,6 +29,14 @@ class CortexTest(unittest.TestCase):
         self.assertEqual([h["handle"] for h in hits], [first["handle"]])
         self.assertEqual(cortex.read(self.db, first["handle"])["evidence"], finding()["evidence"])
 
+    def test_reads_a_unique_handle_prefix(self):
+        handle = cortex.save(self.db, finding())["handle"]
+        for quoted in (handle[:8], handle[:8] + "…", handle[:8].upper() + "..."):
+            self.assertEqual(cortex.read(self.db, quoted)["claim"], finding()["claim"])
+        for bad in (handle[:5], "zzzzzzzz"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                cortex.read(self.db, bad)
+
     def test_rejects_claims_without_evidence_and_bad_records(self):
         for bad in (finding(evidence=[]), finding(status="sure"), finding(claim=" "), finding(extra=1),
                     finding(evidence="text"), finding(supersedes=["missing"]), finding(claim="x" * 9000), []):
