@@ -2,6 +2,8 @@
 import argparse
 import ast
 import hashlib
+import io
+import tokenize
 from pathlib import Path
 import sys
 
@@ -17,7 +19,20 @@ def focus(path, symbol, budget=6000):
         if len(matches) != 1:
             raise ValueError(f"{name}: expected one direct definition, found {len(matches)}")
         scope = matches[0]
-    start = min([scope.lineno] + [d.lineno for d in scope.decorator_list])
+    start = scope.lineno
+    if scope.decorator_list:
+        # AST decorator expressions can start below the opening @ and parentheses.
+        starts = []
+        first = True
+        for token in tokenize.generate_tokens(io.StringIO(text).readline):
+            if token.start[0] >= scope.lineno:
+                break
+            if token.type in (tokenize.COMMENT, tokenize.NL, tokenize.INDENT, tokenize.DEDENT):
+                continue
+            if first and token.string == "@":
+                starts.append(token.start[0])
+            first = token.type == tokenize.NEWLINE
+        start = starts[-len(scope.decorator_list)]
     end = scope.end_lineno
     body = "\n".join(text.split("\n")[start-1:end]) + "\n"
     digest = hashlib.sha256(raw).hexdigest()

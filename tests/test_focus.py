@@ -20,3 +20,11 @@ class FocusTest(unittest.TestCase):
             for name in ("run", "missing"):
                 with self.assertRaises(ValueError):
                     focus(path, name)
+
+    def test_multiline_decorator(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "decorators.py"
+            for decorators in ("@(\n    wrap\n)\n", "@outer\n@(first\n @ second)\n"):
+                source = decorators + "def go(): pass\n"
+                path.write_text("unrelated = 4\n" + source)
+                self.assertEqual(focus(path, "go").split("\n", 1)[1], source)
