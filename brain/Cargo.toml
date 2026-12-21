@@ -1,0 +1,26 @@
+[package]
+name = "darvis-brain"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+default-run = "darvis-brain"
+
+[dependencies]
+eframe = { version = "=0.37.0", default-features = false, features = ["accesskit", "default_fonts", "glow"] }
+rusqlite = { version = "=0.40.2", features = ["bundled", "serialize"] }
+serde_json = "=1.0.154"
+sha2 = "0.10"
+
+# A stand-in for a published build, used only by the update tests.
+[[bin]]
+name = "fake_child"
+path = "tests/support/fake_child.rs"
+test = false
+doc = false
+
+[dev-dependencies]
+egui_kittest = { version = "=0.37.0", features = ["wgpu", "snapshot"] }
+
+[profile.release]
+strip = true

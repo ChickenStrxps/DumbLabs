@@ -13,6 +13,7 @@ import re
 import sqlite3
 import sys
 
+import pulse
 import synapse
 
 
@@ -69,11 +70,15 @@ def record(db, packet):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", required=True)
+    parser.add_argument("file", nargs="?", help="The experiment as JSON. Default: standard input")
     args = parser.parse_args()
+    pulse.start("Evolution", "record")
     with closing(sqlite3.connect(args.db, timeout=15)) as db:
         synapse.initialize(db)
-        print(synapse.canonical(record(db, json.load(sys.stdin))))
+        result = record(db, json.loads(synapse.source(args.file)))
+    print(synapse.canonical(result))
+    return result
 
 
 if __name__ == "__main__":
-    main()
+    pulse.call(main)

@@ -1,0 +1,211 @@
+{
+  "protocol": "sisyphus-external-v1",
+  "acquisition": {
+    "train": {
+      "acquisition_ns": 104512200,
+      "source_bytes": 149485,
+      "lines": 4199,
+      "sha256": {
+        "src/core.rs": "77250e0418835f15009633a2222d83c99bdab9dea7712f16409c4915817963d6",
+        "src/library.rs": "639bf0521f3d7a57cc0091a290c252349731be6760a685b363a6322202d9b748",
+        "src/model.rs": "7c9f60f740818f15985ae806fb113796db71d7e47e0a496d76e7e8a3c916c57c",
+        "src/steam_query.rs": "13e17f4f9a479185e39778716820703c8407e58f66a3a6d6db266e06fa8d8287",
+        "src/workshop.rs": "80b76b5467c247a36e48da9835d59a29b77d11567bc8d9e67d73c6c5d902459d"
+      }
+    },
+    "cpp": {
+      "acquisition_ns": 81550000,
+      "source_bytes": 32210,
+      "lines": 445,
+      "sha256": {
+        "src/main.cpp": "6bd4a8e4dd65ad0ee795701f736a0a33471801732fc3d6ae441f0ef99eb3aaf2",
+        "src/studio_installer.cpp": "faac1f52b6e79175837f2f71cfe7775aa3b3783357641ec86ee1b67f1e76a18d",
+        "src/studio_installer.h": "578473407b0188584a5106d70d113dd8189519c61a8fd5930b4754d7e5ce8109",
+        "patches/native/kernels.cpp": "f1f4be57e20c398ace94307ca306e1f9bf86f1a3ae033263ba08483a975a8570"
+      }
+    },
+    "html": {
+      "acquisition_ns": 20302800,
+      "source_bytes": 80934,
+      "lines": 1,
+      "sha256": {
+        "index.html": "5950ab428a25e59c2988b95be38309808962a948a43ab6c003c105001fba8a2d"
+      }
+    }
+  },
+  "training": {
+    "scan": {
+      "cold_ns": 870225600,
+      "warm_ns": 1757318700,
+      "cold_units": 201552,
+      "warm_units": 403104
+    },
+    "cache": {
+      "cold_ns": 145980900,
+      "warm_ns": 35200,
+      "cold_units": 33640,
+      "warm_units": 96
+    },
+    "index": {
+      "cold_ns": 19978700,
+      "warm_ns": 54100,
+      "cold_units": 13897,
+      "warm_units": 96
+    }
+  },
+  "cases": {
+    "cpp": {
+      "query_count": 144,
+      "reference_correct": true,
+      "arms": {
+        "conventional": {
+          "cold_ns": 195408100,
+          "warm_ns": 395153200,
+          "cold_units": 21360,
+          "warm_units": 42720,
+          "strategy": "scan",
+          "correct": true,
+          "selection_ns": 19900,
+          "total_ns_including_selection": 590581200,
+          "unit_ratio_to_scan": 1.0
+        },
+        "project": {
+          "cold_ns": 195951800,
+          "warm_ns": 401147600,
+          "cold_units": 21360,
+          "warm_units": 42720,
+          "strategy": "scan",
+          "correct": true,
+          "selection_ns": 36800,
+          "total_ns_including_selection": 597136200,
+          "unit_ratio_to_scan": 1.0
+        },
+        "domain": {
+          "cold_ns": 4432900,
+          "warm_ns": 59800,
+          "cold_units": 3320,
+          "warm_units": 96,
+          "strategy": "index",
+          "correct": true,
+          "selection_ns": 66200,
+          "total_ns_including_selection": 4558900,
+          "unit_ratio_to_scan": 0.0533083645443196
+        },
+        "ecosystem": {
+          "cold_ns": 4280800,
+          "warm_ns": 44500,
+          "cold_units": 3320,
+          "warm_units": 96,
+          "strategy": "index",
+          "correct": true,
+          "selection_ns": 51900,
+          "total_ns_including_selection": 4377200,
+          "unit_ratio_to_scan": 0.0533083645443196
+        }
+      }
+    },
+    "html": {
+      "query_count": 144,
+      "reference_correct": true,
+      "arms": {
+        "conventional": {
+          "cold_ns": 12428900,
+          "warm_ns": 20269000,
+          "cold_units": 48,
+          "warm_units": 96,
+          "strategy": "scan",
+          "correct": true,
+          "selection_ns": 15300,
+          "total_ns_including_selection": 32713200,
+          "unit_ratio_to_scan": 1.0
+        },
+        "project": {
+          "cold_ns": 10043900,
+          "warm_ns": 20834100,
+          "cold_units": 48,
+          "warm_units": 96,
+          "strategy": "scan",
+          "correct": true,
+          "selection_ns": 33200,
+          "total_ns_including_selection": 30911200,
+          "unit_ratio_to_scan": 1.0
+        },
+        "domain": {
+          "cold_ns": 361000,
+          "warm_ns": 55100,
+          "cold_units": 193,
+          "warm_units": 96,
+          "strategy": "index",
+          "correct": true,
+          "selection_ns": 60600,
+          "total_ns_including_selection": 476700,
+          "unit_ratio_to_scan": 2.0069444444444446
+        },
+        "ecosystem": {
+          "cold_ns": 251100,
+          "warm_ns": 50900,
+          "cold_units": 193,
+          "warm_units": 96,
+          "strategy": "index",
+          "correct": true,
+          "selection_ns": 47600,
+          "total_ns_including_selection": 349600,
+          "unit_ratio_to_scan": 2.0069444444444446
+        }
+      }
+    },
+    "cpp_negative": {
+      "query_count": 96,
+      "reference_correct": true,
+      "arms": {
+        "conventional": {
+          "cold_ns": 194897200,
+          "warm_ns": 201187600,
+          "cold_units": 21360,
+          "warm_units": 21360,
+          "strategy": "scan",
+          "correct": true,
+          "selection_ns": 18800,
+          "total_ns_including_selection": 396103600,
+          "unit_ratio_to_scan": 1.0
+        },
+        "project": {
+          "cold_ns": 199527800,
+          "warm_ns": 196031200,
+          "cold_units": 21360,
+          "warm_units": 21360,
+          "strategy": "scan",
+          "correct": true,
+          "selection_ns": 33800,
+          "total_ns_including_selection": 395592800,
+          "unit_ratio_to_scan": 1.0
+        },
+        "domain": {
+          "cold_ns": 4396100,
+          "warm_ns": 34800,
+          "cold_units": 3320,
+          "warm_units": 48,
+          "strategy": "index",
+          "correct": true,
+          "selection_ns": 62000,
+          "total_ns_including_selection": 4492900,
+          "unit_ratio_to_scan": 0.07883895131086142
+        },
+        "ecosystem": {
+          "cold_ns": 4694000,
+          "warm_ns": 34000,
+          "cold_units": 3320,
+          "warm_units": 48,
+          "strategy": "index",
+          "correct": true,
+          "selection_ns": 58200,
+          "total_ns_including_selection": 4786200,
+          "unit_ratio_to_scan": 0.07883895131086142
+        }
+      }
+    }
+  },
+  "limits": "Single process; tracemalloc peak is Python allocations only; wall times include instrumentation, selector import excluded; logical units exclude selector, reference and acquisition. No token, dollar or whole-agent measurements.",
+  "elapsed_ns": 6895555900,
+  "python_peak_bytes": 2933496
+}

@@ -1,0 +1,185 @@
+{
+  "summary": "DARVIS helps coding agents reuse evidence across sessions. Save a finding once, check it against the current source in one lookup, and see which tools actually ran.",
+  "systems": [
+    [
+      "Focus",
+      "Prototype",
+      "Extract a complete Python definition with line numbers and a file hash.",
+      "focus.py"
+    ],
+    [
+      "Cortex",
+      "Implemented",
+      "Stores findings, evidence and correction history.",
+      "cortex.py"
+    ],
+    [
+      "Synapse",
+      "Implemented",
+      "Shares exact-text lookups bound to a Git tree.",
+      "synapse.py"
+    ],
+    [
+      "Axiom",
+      "Implemented",
+      "Records exact-text claims for rechecking.",
+      "axiom.py"
+    ],
+    [
+      "Chimera",
+      "Prototype",
+      "Scores model trials.",
+      "chimera.py"
+    ],
+    [
+      "Metron",
+      "Prototype",
+      "Freezes benchmark contracts before launch and recommends a model route or abstains.",
+      "docs/metron.md"
+    ],
+    [
+      "Evolution",
+      "Implemented",
+      "Evaluates measured changes on incident and holdout cases.",
+      "evolve.py"
+    ],
+    [
+      "Evolution / Sisyphus",
+      "Prototype",
+      "Runs bounded lookup campaigns and shares measured strategy evidence across projects. Automatic adoption is on hold.",
+      "docs/evolution/sisyphus.md"
+    ],
+    [
+      "Kosmos",
+      "Prototype",
+      "Groups Git resources and Cortex findings in versioned catalogs.",
+      "docs/kosmos.md"
+    ],
+    [
+      "Eidos",
+      "Prototype",
+      "Selects catalog views, remembers explicit preferences and compiles this overview.",
+      "docs/eidos.md"
+    ],
+    [
+      "DumbMCP publication",
+      "Prototype",
+      "Lets explicitly authorized readers inspect campaigns, catalog records, Cortex findings and pinned Synapse evidence.",
+      "labs_gateway.mjs"
+    ],
+    [
+      "DumbMCP thread tools",
+      "Prototype",
+      "Gives one agent thread read-only Cortex search from a fixed tool snapshot.",
+      "docs/threads.md"
+    ],
+    [
+      "Synapse / Aisthesis",
+      "Prototype",
+      "Records selected campaign changes in a recoverable feed.",
+      "docs/aisthesis.md"
+    ],
+    [
+      "Evolution / Homeostasis",
+      "Prototype",
+      "Limits the bytes hashed across campaigns and projects.",
+      "docs/homeostasis.md"
+    ],
+    [
+      "Odyssey",
+      "Prototype",
+      "Shows the roadmap state that current files and reviews support.",
+      "docs/odyssey.md"
+    ],
+    [
+      "Telos",
+      "Prototype",
+      "Ties each subtask to an objective and rejects scope drift or a replaced parent.",
+      "telos.py"
+    ],
+    [
+      "Kairos",
+      "Prototype",
+      "Delivers urgent or relevant notices, holds the rest and suppresses repeats.",
+      "kairos.py"
+    ],
+    [
+      "Noesis",
+      "Prototype",
+      "Predicts which files a change touches, pinned to a commit, then scores the guess.",
+      "noesis.py"
+    ],
+    [
+      "Oracle",
+      "Prototype",
+      "Cites saved research sources by hash and reuses them only while fresh.",
+      "oracle.py"
+    ],
+    [
+      "Phronesis",
+      "Prototype",
+      "Weighs options as benefit, cost and risk ranges and flags cheaper overlaps.",
+      "phronesis.py"
+    ],
+    [
+      "Praxis",
+      "Prototype",
+      "Runs file operations inside one folder with dry runs, postconditions and safe retries.",
+      "praxis.py"
+    ],
+    [
+      "Hermes",
+      "Prototype",
+      "Writes concise or expanded handoffs that keep every claim's evidence.",
+      "hermes.py"
+    ],
+    [
+      "Aesthesis",
+      "Prototype",
+      "Keeps per-project look preferences apart from usability notes.",
+      "aesthesis.py"
+    ],
+    [
+      "Capillary",
+      "Prototype",
+      "Finds skills whose descriptions overlap.",
+      "capillary.py"
+    ],
+    [
+      "Shakespeare",
+      "Prototype",
+      "Recommends a rewrite only if it passes the same check and beats the baseline by a margin.",
+      "shakespeare.py"
+    ],
+    [
+      "Psychotic",
+      "Prototype",
+      "Generates testable, unconventional hypotheses from fixed operators.",
+      "psychotic.py"
+    ],
+    [
+      "Alchemy",
+      "Prototype",
+      "Freezes a hypothesis as an experiment and refuses results against changed constraints.",
+      "alchemy.py"
+    ],
+    [
+      "Pulse",
+      "Prototype",
+      "Records each DARVIS use as its own task and suggests the next connected region.",
+      "pulse.py"
+    ],
+    [
+      "Brain visualizer",
+      "Prototype",
+      "Shows each task's regions live or in replay on a 3D brain or 2D map, including other machines over SSH.",
+      "docs/brain.md"
+    ]
+  ],
+  "links": "[Operating guide](DARVIS.md) / [Architecture](docs/architecture.md) / [Research notes](docs/research.md) / [Roadmap](docs/odyssey.md)",
+  "image": [
+    "docs/images/darvis.gif",
+    "DARVIS follows six simulated tool events on the native 3D brain"
+  ],
+  "sections": []
+}

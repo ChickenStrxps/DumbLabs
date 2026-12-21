@@ -1,0 +1,200 @@
+{
+  "tree": "8f6d5b8b6ac19a04e96ab7d1f5aa6dd21dd82275",
+  "mode": "metaevolve",
+  "target": "sisyphus calibration acquisition",
+  "change": "cap training records at 32 deterministic evenly spaced records",
+  "metric": "paired cumulative wall nanoseconds, all acquisition, verification, process overhead and trial work included",
+  "evaluator": "independent frozen calibration evaluator sha256 9539f900a95981d45d8b8998ff609ed8642f828b24f2cb9f391568e00477922f",
+  "parents": [],
+  "trials": [
+    {
+      "case": "repeat-0-full-v-sampled-seven-batches",
+      "kind": "incident",
+      "baseline": 778345500,
+      "candidate": 664042100,
+      "correct": true
+    },
+    {
+      "case": "repeat-0-batch-0-vs-scan",
+      "kind": "holdout",
+      "baseline": 160735400,
+      "candidate": 275441100,
+      "correct": true
+    },
+    {
+      "case": "repeat-0-batch-0-vs-index",
+      "kind": "holdout",
+      "baseline": 153016800,
+      "candidate": 275441100,
+      "correct": true
+    },
+    {
+      "case": "repeat-0-batch-2-vs-scan",
+      "kind": "holdout",
+      "baseline": 301302700,
+      "candidate": 401644800,
+      "correct": true
+    },
+    {
+      "case": "repeat-0-batch-2-vs-index",
+      "kind": "holdout",
+      "baseline": 279523700,
+      "candidate": 401644800,
+      "correct": true
+    },
+    {
+      "case": "repeat-0-batch-3-vs-scan",
+      "kind": "holdout",
+      "baseline": 368830900,
+      "candidate": 466129400,
+      "correct": true
+    },
+    {
+      "case": "repeat-0-batch-3-vs-index",
+      "kind": "holdout",
+      "baseline": 343316500,
+      "candidate": 466129400,
+      "correct": true
+    },
+    {
+      "case": "repeat-0-batch-6-vs-scan",
+      "kind": "holdout",
+      "baseline": 572657400,
+      "candidate": 664042100,
+      "correct": true
+    },
+    {
+      "case": "repeat-0-batch-6-vs-index",
+      "kind": "holdout",
+      "baseline": 529510500,
+      "candidate": 664042100,
+      "correct": true
+    },
+    {
+      "case": "repeat-1-full-v-sampled-seven-batches",
+      "kind": "incident",
+      "baseline": 795457400,
+      "candidate": 649707000,
+      "correct": true
+    },
+    {
+      "case": "repeat-1-batch-0-vs-scan",
+      "kind": "holdout",
+      "baseline": 155552200,
+      "candidate": 265115700,
+      "correct": true
+    },
+    {
+      "case": "repeat-1-batch-0-vs-index",
+      "kind": "holdout",
+      "baseline": 152775900,
+      "candidate": 265115700,
+      "correct": true
+    },
+    {
+      "case": "repeat-1-batch-2-vs-scan",
+      "kind": "holdout",
+      "baseline": 291252100,
+      "candidate": 390715300,
+      "correct": true
+    },
+    {
+      "case": "repeat-1-batch-2-vs-index",
+      "kind": "holdout",
+      "baseline": 279200100,
+      "candidate": 390715300,
+      "correct": true
+    },
+    {
+      "case": "repeat-1-batch-3-vs-scan",
+      "kind": "holdout",
+      "baseline": 356816100,
+      "candidate": 462640500,
+      "correct": true
+    },
+    {
+      "case": "repeat-1-batch-3-vs-index",
+      "kind": "holdout",
+      "baseline": 345409600,
+      "candidate": 462640500,
+      "correct": true
+    },
+    {
+      "case": "repeat-1-batch-6-vs-scan",
+      "kind": "holdout",
+      "baseline": 558473000,
+      "candidate": 649707000,
+      "correct": true
+    },
+    {
+      "case": "repeat-1-batch-6-vs-index",
+      "kind": "holdout",
+      "baseline": 536576100,
+      "candidate": 649707000,
+      "correct": true
+    },
+    {
+      "case": "repeat-2-full-v-sampled-seven-batches",
+      "kind": "incident",
+      "baseline": 860223100,
+      "candidate": 646165700,
+      "correct": true
+    },
+    {
+      "case": "repeat-2-batch-0-vs-scan",
+      "kind": "holdout",
+      "baseline": 154280100,
+      "candidate": 268241500,
+      "correct": true
+    },
+    {
+      "case": "repeat-2-batch-0-vs-index",
+      "kind": "holdout",
+      "baseline": 157461900,
+      "candidate": 268241500,
+      "correct": true
+    },
+    {
+      "case": "repeat-2-batch-2-vs-scan",
+      "kind": "holdout",
+      "baseline": 293769100,
+      "candidate": 393756600,
+      "correct": true
+    },
+    {
+      "case": "repeat-2-batch-2-vs-index",
+      "kind": "holdout",
+      "baseline": 284294800,
+      "candidate": 393756600,
+      "correct": true
+    },
+    {
+      "case": "repeat-2-batch-3-vs-scan",
+      "kind": "holdout",
+      "baseline": 364330000,
+      "candidate": 458711100,
+      "correct": true
+    },
+    {
+      "case": "repeat-2-batch-3-vs-index",
+      "kind": "holdout",
+      "baseline": 347778300,
+      "candidate": 458711100,
+      "correct": true
+    },
+    {
+      "case": "repeat-2-batch-6-vs-scan",
+      "kind": "holdout",
+      "baseline": 568602100,
+      "candidate": 646165700,
+      "correct": true
+    },
+    {
+      "case": "repeat-2-batch-6-vs-index",
+      "kind": "holdout",
+      "baseline": 537328700,
+      "candidate": 646165700,
+      "correct": true
+    }
+  ]
+}

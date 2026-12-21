@@ -8,6 +8,7 @@ import re
 import secrets
 import sqlite3
 import subprocess
+import sys
 import time
 
 CONTRACT = "literal-lines/v1"
@@ -17,6 +18,12 @@ MAX_BLOB = 2 * 1024 * 1024
 
 def canonical(obj):
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+
+
+def source(path=None):
+    """Read text from a file, or from standard input. Windows PowerShell's > writes UTF-16."""
+    data = Path(path).read_bytes() if path else sys.stdin.buffer.read()
+    return data.decode("utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
 
 
 def digest(obj):
@@ -87,6 +94,16 @@ def put(db, obj):
     handle = digest(obj)
     db.execute("INSERT OR IGNORE INTO artifacts VALUES (?,?)", (handle, canonical(obj)))
     return handle
+
+
+def event(db, resource, kind, objective, previous, evidence):
+    """Append a content-addressed observation within the caller's transaction."""
+    dependencies = list(dict.fromkeys([resource, objective, *([previous] if previous else []), *evidence]))
+    for handle in dependencies:
+        if not db.execute("SELECT 1 FROM artifacts WHERE handle=?", (handle,)).fetchone():
+            raise ValueError("Unknown event dependency")
+    return put(db, dict(contract="synapse.event/v1", resource=resource, kind=kind,
+                        objective=objective, previous=previous, depends=dependencies))
 
 
 def artifact(db, handle, tree):
@@ -179,6 +196,8 @@ def main():
     read.add_argument("--handle", required=True)
     read.add_argument("--tree", required=True)
     args = parser.parse_args()
+    import pulse  # pulse imports this file.
+    pulse.start("Synapse", args.action, getattr(args, "repo", None))
     with closing(sqlite3.connect(args.db, timeout=15)) as db:
         initialize(db)
         if args.action == "claim":
@@ -190,7 +209,8 @@ def main():
 
 
 if __name__ == "__main__":
+    import pulse
     try:
-        print(canonical(main()))
+        print(canonical(pulse.call(main)))
     except (ValueError, OSError, sqlite3.Error, subprocess.SubprocessError) as error:
         raise SystemExit(str(error))

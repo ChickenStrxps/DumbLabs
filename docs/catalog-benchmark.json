@@ -1,0 +1,12 @@
+{
+  "tree": "864044093405243290fa41a06a5057a7ce8873ee",
+  "resources": 27,
+  "environment": "3.14.3",
+  "lookup_repeats": 10000,
+  "scan_seconds": 0.01108169999497477,
+  "indexed_seconds": 0.0003004000027431175,
+  "render_100_seconds": 0.0060477000079117715,
+  "view_bytes": 165,
+  "html_bytes": 9005,
+  "limitations": "Warm in-process lookup excludes index construction. Bytes are not model tokens. No user study."
+}

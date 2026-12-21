@@ -1,68 +1,113 @@
-# DumbLabs
+# DARVIS
 
-DumbLabs tests ideas for making coding agents do less repeated work. Its first experiment asks whether two agents searching the same file for the same thing can safely share an answer.
+DARVIS helps coding agents reuse evidence across sessions. Save a finding once, check it against the current source in one lookup, and see which tools actually ran.
 
-## Roadmap
+![DARVIS follows six simulated tool events on the native 3D brain](docs/images/darvis.gif)
 
-DumbLabs has five systems that share evidence about the same task and source version. The first working pieces run locally. The next milestone is for two fresh Labs threads to use the same tool and share its answer through DumbMCP.
+[Download the GIF](docs/images/darvis.gif) / [Open the visualizer](docs/brain.md) / [Check the measurements](measure_focus.py)
 
-```mermaid
-flowchart TD
-    A["Axiom sets permissions and acceptance checks"] --> S["Synapse assigns one owner"]
-    S --> C["Cortex runs a reusable investigation"]
-    S --> H["Chimera selects a qualified model route"]
-    C --> E["Evolution replays a proposed improvement"]
-    H --> E
-    E --> G["Independent checks decide what can ship"]
-```
+*Native Rust interface, captured with simulated activity. The camera follows each new event. The side panels are cropped for phones.*
 
-| System | What works today | What still needs to work |
+## When does DARVIS help?
+
+Your coding harness already searches files, runs tests, plans work and delegates tasks. Use those tools directly. The useful question for a returning agent is **which earlier result can I still rely on?**
+
+| Situation | Shortest useful path |
+| :-- | :-- |
+| A function is visible in the current session | Read it directly. Skip the circuit. |
+| A new session needs an earlier investigation | Ask Cortex for a finding tied to the current file contents. |
+| Two independent workers need the same committed lookup | Give one worker ownership through Synapse and share its evidence handle. Skip this if the harness already shares that result. |
+| A proposed optimization needs proof | Compare the original failure and a fresh case with Evolution. Keep the existing tests. |
+
+## Try a source check
+
+From a DumbLabs checkout with Python 3.11 or newer and Git, use this example finding. No API key or desktop app is needed.
+
+~~~sh
+python -B cortex.py save docs/example-finding.json --source praxis.py
+python -B cortex.py find praxis writes --source praxis.py --limit 1
+~~~
+
+The second command works in a separate session on the same machine. It hashes the supplied file locally and filters out findings tied to other bytes or lacking a digest. An edit invalidates the match even before a commit. The digest covers one file. It cannot establish that a claim was correct, that dependencies stayed the same or that tests still pass. Use `python -B cortex.py read HANDLE` for the supporting evidence. Ordinary searches without `--source` still return historical findings.
+
+## What we measured
+
+**Returning to a bug investigation.** A [local replay](measure_recall.py) saved a finding about temporary files in Praxis. A regular lookup returned 68 tokens plus a 221-token next-step prompt. Source-checked recall returned the same hit in **72 tokens** with no prompt. With the older file it returned **zero hits**. This comparison measures DARVIS overhead in one isolated run. Hashes and session IDs change token counts slightly.
+
+**Sharing work.** In a [six-lookup replay](previews/workflow-replay-receipt.json), Synapse cut source reads from **6 to 3** with identical answers. A [Cortex prototype](docs/research.md) answered one held-out question in **0.437 seconds** versus **18.110 seconds** for manual investigation, excluding setup.
+
+**Reading code.** A harness that knows the line range wins on tokens. Focus adds the source location and a file hash when a caller needs provenance.
+
+| Definition | Whole file | Direct lines | Focus |
+| :-- | --: | --: | --: |
+| Cortex search | 2,657 | 170 | 219 |
+| Synapse claim | 2,194 | 307 | 355 |
+| Pulse plan | 6,639 | 561 | 609 |
+| **Total** | **11,490** | **1,038** | **1,183** |
+
+Run `python -m pip install tiktoken`, then `python measure_focus.py` and `python measure_recall.py` from a full clone. The [source check](measure_focus.py) compares exact LF-normalized lines using o200k_base. These measurements cover tool output. Overall task cost and quality against a plain agent remain unmeasured.
+
+## Follow a task through the brain
+
+The visualizer groups tools into 24 regions. Cortex remembers findings, Synapse shares exact lookups, Axiom checks claims and Evolution compares proposed fixes. Pulse records the order so you can see where work stopped or repeated.
+
+~~~sh
+python -B odyssey.py roadmap --region Cortex
+cargo run --manifest-path brain/Cargo.toml --release --locked
+~~~
+
+The optional viewer needs Rust 1.95 or newer. See the [recording and replay guide](docs/brain.md). Four regions are marked implemented and 20 experimental. Whole mode exercises the full circuit for diagnostics. The recorder can lose events under heavy concurrency, and saved findings can become stale. Verify the source before relying on a previous answer.
+
+## Inside DumbLabs
+
+| Language | What it does here |
+| :-- | :-- |
+| Python | Searches findings, extracts definitions, coordinates tasks and runs experiments. Start in [Cortex](cortex.py). |
+| Rust | Draws the [native viewer](brain/src/app.rs), reads task history and moves the camera between active regions. |
+| JavaScript (Node.js) | Exposes selected findings and task status to compatible clients through the [thread gateway](thread_gateway.mjs). |
+| SQL (SQLite) | Stores evidence and task events locally. [Synapse](synapse.py) uses transactions to coordinate workers. |
+
+JSON describes the roadmap and tool capabilities. YAML defines GitHub Actions checks. Markdown carries the guides and experiment notes.
+
+## Contribute
+
+Run `python -B -m unittest discover -s tests` and `cargo test --manifest-path brain/Cargo.toml --locked`. For an optimization, include the original failure, a new case and a check that the answer stayed correct.
+
+<details>
+<summary>All tools and implementation status</summary>
+
+| System | Status | Capability |
 | --- | --- | --- |
-| **Cortex** | Agents on one computer can save findings with evidence, search them later and list searches that still find nothing. A separate local prototype found the same three undocumented commands as a manual investigation. | Measure whether saved findings reduce repeated work. Check saved evidence for changes, share findings across machines, package the prototype, and offer both through DumbMCP. |
-| **Synapse** | Workers can claim a lookup, wait and retrieve evidence by handle. The replay rejects stale answers after the source changes. | Connect real threads. Give them compact records of findings and failed approaches that expire when the source changes. |
-| **Evolution** | The replay accepts a measured gain and rejects stale or unchanged proposals. The local and broader repair modes can share evidence and assess proposals about each other. | Identify the tool or instruction behind a failure, generate a repair and have an independent evaluator test it on fresh cases. |
-| **Axiom** | The replay checks exact answers against a fixed contract. | Enforce file, network and tool boundaries during live work. Bind write approval to the exact preview and protect the evaluator from changes by the candidate. |
-| **Chimera** | The initial pilot left the default roster in place. | Compare routes on at least two task packets with two repeats each, identical tools and quality gates, counting retries and child work in time and cost. |
+| [Focus](focus.py) | Prototype | Extract a complete Python definition with line numbers and a file hash. |
+| [Cortex](cortex.py) | Implemented | Stores findings, evidence and correction history. |
+| [Synapse](synapse.py) | Implemented | Shares exact-text lookups bound to a Git tree. |
+| [Axiom](axiom.py) | Implemented | Records exact-text claims for rechecking. |
+| [Chimera](chimera.py) | Prototype | Scores model trials. |
+| [Metron](docs/metron.md) | Prototype | Freezes benchmark contracts before launch and recommends a model route or abstains. |
+| [Evolution](evolve.py) | Implemented | Evaluates measured changes on incident and holdout cases. |
+| [Evolution / Sisyphus](docs/evolution/sisyphus.md) | Prototype | Runs bounded lookup campaigns and shares measured strategy evidence across projects. Automatic adoption is on hold. |
+| [Kosmos](docs/kosmos.md) | Prototype | Groups Git resources and Cortex findings in versioned catalogs. |
+| [Eidos](docs/eidos.md) | Prototype | Selects catalog views, remembers explicit preferences and compiles this overview. |
+| [DumbMCP publication](labs_gateway.mjs) | Prototype | Lets explicitly authorized readers inspect campaigns, catalog records, Cortex findings and pinned Synapse evidence. |
+| [DumbMCP thread tools](docs/threads.md) | Prototype | Gives one agent thread read-only Cortex search from a fixed tool snapshot. |
+| [Synapse / Aisthesis](docs/aisthesis.md) | Prototype | Records selected campaign changes in a recoverable feed. |
+| [Evolution / Homeostasis](docs/homeostasis.md) | Prototype | Limits the bytes hashed across campaigns and projects. |
+| [Odyssey](docs/odyssey.md) | Prototype | Shows the roadmap state that current files and reviews support. |
+| [Telos](telos.py) | Prototype | Ties each subtask to an objective and rejects scope drift or a replaced parent. |
+| [Kairos](kairos.py) | Prototype | Delivers urgent or relevant notices, holds the rest and suppresses repeats. |
+| [Noesis](noesis.py) | Prototype | Predicts which files a change touches, pinned to a commit, then scores the guess. |
+| [Oracle](oracle.py) | Prototype | Cites saved research sources by hash and reuses them only while fresh. |
+| [Phronesis](phronesis.py) | Prototype | Weighs options as benefit, cost and risk ranges and flags cheaper overlaps. |
+| [Praxis](praxis.py) | Prototype | Runs file operations inside one folder with dry runs, postconditions and safe retries. |
+| [Hermes](hermes.py) | Prototype | Writes concise or expanded handoffs that keep every claim's evidence. |
+| [Aesthesis](aesthesis.py) | Prototype | Keeps per-project look preferences apart from usability notes. |
+| [Capillary](capillary.py) | Prototype | Finds skills whose descriptions overlap. |
+| [Shakespeare](shakespeare.py) | Prototype | Recommends a rewrite only if it passes the same check and beats the baseline by a margin. |
+| [Psychotic](psychotic.py) | Prototype | Generates testable, unconventional hypotheses from fixed operators. |
+| [Alchemy](alchemy.py) | Prototype | Freezes a hypothesis as an experiment and refuses results against changed constraints. |
+| [Pulse](pulse.py) | Prototype | Records each DARVIS use as its own task and suggests the next connected region. |
+| [Brain visualizer](docs/brain.md) | Prototype | Shows each task's regions live or in replay on a 3D brain or 2D map, including other machines over SSH. |
 
-**Runtime delivery.** Release and qualification code exists. Nightly validation still needs a baseline bundle and a Labs branch. Before rollout, verify channel selection, version pinning for active threads, installed upgrade and rollback.
+</details>
 
-### Measured efficiency
-
-![Manual investigation took 18.110 seconds and the Cortex prototype took 0.437 seconds.](previews/cortex-time.svg)
-
-On one held-out question, the Cortex prototype returned the same answer in 17.673 fewer seconds. The timing excludes building and validating the prototype.
-
-![Independent lookups versus shared lookups used two versus one reads on the original case and four versus two on held-out cases.](previews/source-reads.png)
-
-Across the six replayed lookups, sharing cut source reads from six to three with exact answers. The replay made zero model calls. Overall task time, token use and cost savings remain unmeasured. A paired run of complete delegations with sharing off and on would supply that comparison. [Replay receipt](previews/workflow-replay-receipt.json)
-
-## Experiment previews
-
-### How workers share a lookup
-
-![Worker A reads the file, Synapse records the answer and Worker B reuses it for the same lookup.](previews/evidence-handoff.png)
-
-The version matters. In one saved version of a file, the search for `allow-update-install` found nothing. In a later version it matched line 23. Reusing the earlier answer would hide that change. [See the sharing code](synapse.py).
-
-### What the experiment measured
-
-Held-out cases are examples set aside to check whether an idea works beyond the original failure. Sharing within the same Git snapshot preserved the answers and halved local file reads in both groups. This replay made zero model calls. [Inspect the recorded results](previews/workflow-replay-receipt.json).
-
-### How to read a verdict
-
-![A recommendation requires improvement on a known failure, held-out checks and no regressions. Meta proposals also need gains on two distinct held-out cases.](previews/decision-guide.png)
-
-The evolution evaluator receives scores and correctness checks from an external evaluator. **Hold** means a proposal failed at least one check. For example, a better score still earns a hold if the answer is wrong. **Recommend** means the proposal passed the checks for that run. [See the decision rules](evolve.py).
-
-## Run locally
-
-With Python 3 and Git on PATH, run the following in the checkout.
-
-```sh
-python -m unittest discover -s tests -v
-python cortex.py --help
-python synapse.py --help
-python evolve.py --help
-```
-
-[Open an issue](https://github.com/ChickenStrxps/DumbLabs/issues) to report a failure or propose an experiment. Include the case, expected outcome and observed result.
+[Operating guide](DARVIS.md) / [Architecture](docs/architecture.md) / [Research notes](docs/research.md) / [Roadmap](docs/odyssey.md)

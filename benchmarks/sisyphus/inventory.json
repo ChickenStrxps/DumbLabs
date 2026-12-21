@@ -1,0 +1,1106 @@
+{
+  "design": "frozen 2026-11-29; independent git inventory suffix count and byte sums",
+  "selector_sha256_before": "16146e04c6dc23a74f0476a84cfaaef59b1a9f3a3c92965600b32593979b3cd7",
+  "selector_sha256_after": "16146e04c6dc23a74f0476a84cfaaef59b1a9f3a3c92965600b32593979b3cd7",
+  "selector_git_commit": "2fe23d76965a93c7e93340ae04ee85fef15451ca",
+  "selector_git_tree": "0317de4ce077a1308ab3a7e23cfa4e8fefd9c1ee",
+  "repo_trees": [
+    "d94f988de87cb3cb107166452dd6c8fd708d4db1",
+    "8f4709c8f8c2488b4031fb9d45c0e9383ca22ad2",
+    "9069f115b16e7c32bf876b063007c6253a1a5e53",
+    "096663fac243f31ed40ab882de2ed256acec3ab2",
+    "0e3128675bc0bb1eb24d5f14dca1069e3f94e965"
+  ],
+  "bounds": {
+    "metadata_bytes_per_tree": 8000000,
+    "entries_per_tree": 50000,
+    "git_timeout_seconds": 15,
+    "query_count": 1000,
+    "training_repositories": 2,
+    "repeats_per_phase": 3
+  },
+  "cache_limit": "first-use and repeat are invocation order only; OS caches are not cleared; no true cold-cache claim",
+  "training": "every treatment run separately acquires and evaluates both candidates on each train tree, including independent correctness verification; no shared amortization",
+  "runs": [
+    {
+      "repeat": 0,
+      "phase": "first-use",
+      "case": "distant",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.17434089999005664,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "first-use",
+      "case": "dissimilar",
+      "arm": "ecosystem",
+      "selected": "scan",
+      "seconds": 0.15737429998989683,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "first-use",
+      "case": "dissimilar",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.03534159999981057,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "first-use",
+      "case": "single-use",
+      "arm": "domain",
+      "selected": "scan",
+      "seconds": 0.14138529999763705,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "first-use",
+      "case": "single-use",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.0206499000050826,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "first-use",
+      "case": "domain-b",
+      "arm": "domain",
+      "selected": "index",
+      "seconds": 0.15609789999143686,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "first-use",
+      "case": "dissimilar",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.15384240000275895,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "first-use",
+      "case": "distant",
+      "arm": "domain",
+      "selected": "scan",
+      "seconds": 0.15515779999259394,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "first-use",
+      "case": "domain-a",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.1704189000010956,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "first-use",
+      "case": "dissimilar",
+      "arm": "domain",
+      "selected": "scan",
+      "seconds": 0.15405680000549182,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "first-use",
+      "case": "domain-b",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.15394279999600258,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "first-use",
+      "case": "domain-b",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.0318797999934759,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "first-use",
+      "case": "domain-a",
+      "arm": "domain",
+      "selected": "index",
+      "seconds": 0.1525165999919409,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "first-use",
+      "case": "single-use",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.14377320000494365,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "first-use",
+      "case": "domain-b",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.15567100000043865,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "first-use",
+      "case": "domain-a",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.036552499994286336,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "first-use",
+      "case": "distant",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.034403100013150834,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "first-use",
+      "case": "distant",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.15051940000557806,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "first-use",
+      "case": "domain-a",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.15437280001060572,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "first-use",
+      "case": "single-use",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.1456910999986576,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "repeat",
+      "case": "distant",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.03900789999170229,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "repeat",
+      "case": "dissimilar",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.036085799991269596,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "repeat",
+      "case": "single-use",
+      "arm": "domain",
+      "selected": "scan",
+      "seconds": 0.14235919999191537,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "repeat",
+      "case": "domain-a",
+      "arm": "domain",
+      "selected": "scan",
+      "seconds": 0.17368980000901502,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "repeat",
+      "case": "single-use",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.14602579998609144,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "repeat",
+      "case": "domain-a",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.03711289999773726,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "repeat",
+      "case": "distant",
+      "arm": "domain",
+      "selected": "scan",
+      "seconds": 0.1571641000045929,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "repeat",
+      "case": "domain-b",
+      "arm": "domain",
+      "selected": "index",
+      "seconds": 0.15543610000167973,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "repeat",
+      "case": "distant",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.15336160000879318,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "repeat",
+      "case": "domain-a",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.15526890000910498,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "repeat",
+      "case": "dissimilar",
+      "arm": "ecosystem",
+      "selected": "scan",
+      "seconds": 0.15826430000015534,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "repeat",
+      "case": "distant",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.1596570999972755,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "repeat",
+      "case": "domain-b",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.03181100000801962,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "repeat",
+      "case": "domain-b",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.1575031999964267,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "repeat",
+      "case": "dissimilar",
+      "arm": "domain",
+      "selected": "scan",
+      "seconds": 0.156177500000922,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "repeat",
+      "case": "domain-a",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.16043350000109058,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "repeat",
+      "case": "domain-b",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.15377399999124464,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "repeat",
+      "case": "single-use",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.1564442999952007,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "repeat",
+      "case": "dissimilar",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.16525330000149552,
+      "correct": true
+    },
+    {
+      "repeat": 0,
+      "phase": "repeat",
+      "case": "single-use",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.02041060000192374,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "first-use",
+      "case": "distant",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.1569376999977976,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "first-use",
+      "case": "domain-a",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.15729259999352507,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "first-use",
+      "case": "dissimilar",
+      "arm": "ecosystem",
+      "selected": "scan",
+      "seconds": 0.15988809999544173,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "first-use",
+      "case": "domain-b",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.14955649999319576,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "first-use",
+      "case": "single-use",
+      "arm": "domain",
+      "selected": "scan",
+      "seconds": 0.139970500007621,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "first-use",
+      "case": "dissimilar",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.1601418000063859,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "first-use",
+      "case": "domain-a",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.037432700002682395,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "first-use",
+      "case": "single-use",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.13829659999464639,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "first-use",
+      "case": "domain-b",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.032001100000343286,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "first-use",
+      "case": "single-use",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.019763599993893877,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "first-use",
+      "case": "domain-a",
+      "arm": "domain",
+      "selected": "index",
+      "seconds": 0.1536028999980772,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "first-use",
+      "case": "domain-a",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.15194910000718664,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "first-use",
+      "case": "domain-b",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.15219719999004155,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "first-use",
+      "case": "domain-b",
+      "arm": "domain",
+      "selected": "index",
+      "seconds": 0.15198460000101477,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "first-use",
+      "case": "distant",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.03751660000125412,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "first-use",
+      "case": "single-use",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.1597996000054991,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "first-use",
+      "case": "distant",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.15449729999818373,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "first-use",
+      "case": "distant",
+      "arm": "domain",
+      "selected": "scan",
+      "seconds": 0.16073290001077112,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "first-use",
+      "case": "dissimilar",
+      "arm": "domain",
+      "selected": "scan",
+      "seconds": 0.15933950000908226,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "first-use",
+      "case": "dissimilar",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.034304400003748015,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "repeat",
+      "case": "domain-a",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.1519620000035502,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "repeat",
+      "case": "dissimilar",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.15473159999237396,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "repeat",
+      "case": "distant",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.15544190000218805,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "repeat",
+      "case": "single-use",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.14033939999353606,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "repeat",
+      "case": "domain-a",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.15828970000438858,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "repeat",
+      "case": "distant",
+      "arm": "domain",
+      "selected": "scan",
+      "seconds": 0.15324910001072567,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "repeat",
+      "case": "domain-b",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.15015780000248924,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "repeat",
+      "case": "domain-b",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.15280329999222886,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "repeat",
+      "case": "single-use",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.139581100011128,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "repeat",
+      "case": "domain-a",
+      "arm": "domain",
+      "selected": "index",
+      "seconds": 0.15404909999051597,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "repeat",
+      "case": "domain-a",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.03632260000449605,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "repeat",
+      "case": "dissimilar",
+      "arm": "domain",
+      "selected": "scan",
+      "seconds": 0.15394159998686519,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "repeat",
+      "case": "single-use",
+      "arm": "domain",
+      "selected": "scan",
+      "seconds": 0.14369969999825116,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "repeat",
+      "case": "distant",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.03519819999928586,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "repeat",
+      "case": "distant",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.153685500001302,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "repeat",
+      "case": "single-use",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.020161099993856624,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "repeat",
+      "case": "domain-b",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.031541799995466135,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "repeat",
+      "case": "domain-b",
+      "arm": "domain",
+      "selected": "index",
+      "seconds": 0.15273319999687374,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "repeat",
+      "case": "dissimilar",
+      "arm": "ecosystem",
+      "selected": "scan",
+      "seconds": 0.15673109999625012,
+      "correct": true
+    },
+    {
+      "repeat": 1,
+      "phase": "repeat",
+      "case": "dissimilar",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.03375339999911375,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "first-use",
+      "case": "domain-b",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.03315899999870453,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "first-use",
+      "case": "single-use",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.14140799999586307,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "first-use",
+      "case": "dissimilar",
+      "arm": "ecosystem",
+      "selected": "scan",
+      "seconds": 0.1518357000022661,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "first-use",
+      "case": "domain-a",
+      "arm": "domain",
+      "selected": "index",
+      "seconds": 0.1532197000051383,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "first-use",
+      "case": "domain-a",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.15588180000486318,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "first-use",
+      "case": "distant",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.03474350000033155,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "first-use",
+      "case": "distant",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.16098159999819472,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "first-use",
+      "case": "single-use",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.14145539999299217,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "first-use",
+      "case": "domain-a",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.1539597000082722,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "first-use",
+      "case": "domain-b",
+      "arm": "domain",
+      "selected": "index",
+      "seconds": 0.14713520000805147,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "first-use",
+      "case": "domain-b",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.15109169999777805,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "first-use",
+      "case": "domain-b",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.15293929999461398,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "first-use",
+      "case": "distant",
+      "arm": "domain",
+      "selected": "scan",
+      "seconds": 0.15396100000361912,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "first-use",
+      "case": "dissimilar",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.16247880000446457,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "first-use",
+      "case": "dissimilar",
+      "arm": "domain",
+      "selected": "scan",
+      "seconds": 0.17248710000421852,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "first-use",
+      "case": "distant",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.15397110000776593,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "first-use",
+      "case": "domain-a",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.03739889999269508,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "first-use",
+      "case": "single-use",
+      "arm": "domain",
+      "selected": "scan",
+      "seconds": 0.1400839999987511,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "first-use",
+      "case": "dissimilar",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.03402490000007674,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "first-use",
+      "case": "single-use",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.02053939999314025,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "repeat",
+      "case": "dissimilar",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.15529609999794047,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "repeat",
+      "case": "dissimilar",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.035576900001615286,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "repeat",
+      "case": "distant",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.03613969999423716,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "repeat",
+      "case": "domain-b",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.15150160000484902,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "repeat",
+      "case": "distant",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.1525510000064969,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "repeat",
+      "case": "distant",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.1529210000007879,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "repeat",
+      "case": "single-use",
+      "arm": "domain",
+      "selected": "scan",
+      "seconds": 0.13898589999007527,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "repeat",
+      "case": "single-use",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.13952080000308342,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "repeat",
+      "case": "domain-b",
+      "arm": "domain",
+      "selected": "index",
+      "seconds": 0.14868129999376833,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "repeat",
+      "case": "single-use",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.01988330000312999,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "repeat",
+      "case": "domain-a",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.035712800003238954,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "repeat",
+      "case": "distant",
+      "arm": "domain",
+      "selected": "scan",
+      "seconds": 0.15479069999128114,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "repeat",
+      "case": "domain-b",
+      "arm": "conventional",
+      "selected": "scan",
+      "seconds": 0.03322430000116583,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "repeat",
+      "case": "domain-b",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.15551979999872856,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "repeat",
+      "case": "dissimilar",
+      "arm": "domain",
+      "selected": "scan",
+      "seconds": 0.15276570001151413,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "repeat",
+      "case": "domain-a",
+      "arm": "project",
+      "selected": "scan",
+      "seconds": 0.15546680000261404,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "repeat",
+      "case": "dissimilar",
+      "arm": "ecosystem",
+      "selected": "scan",
+      "seconds": 0.1565924000024097,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "repeat",
+      "case": "domain-a",
+      "arm": "domain",
+      "selected": "index",
+      "seconds": 0.15472150000277907,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "repeat",
+      "case": "domain-a",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.15716940000129398,
+      "correct": true
+    },
+    {
+      "repeat": 2,
+      "phase": "repeat",
+      "case": "single-use",
+      "arm": "ecosystem",
+      "selected": "index",
+      "seconds": 0.13985069999762345,
+      "correct": true
+    }
+  ]
+}

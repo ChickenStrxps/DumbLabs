@@ -1,0 +1,6 @@
+# Preserve byte identities of independently frozen evaluators and receipts.
+*.json -text whitespace=trailing-space,space-before-tab,cr-at-eol
+# The frozen evaluator includes a final empty line in its recorded digest.
+inventory.py -text whitespace=blank-at-eol,space-before-tab,cr-at-eol,-blank-at-eof
+amortized.py -text
+calibration.py -text whitespace=trailing-space,space-before-tab,cr-at-eol

@@ -1,0 +1,491 @@
+{
+  "engine": "d3aa0bf22274817862e4affe4f9abccfa0bef570e0d94bee2315bd9dff1a6a86",
+  "arms": {
+    "conventional": [
+      {
+        "project": "GModManager",
+        "tree": "db68b42d4b460d341accfae986291ad734ce9336",
+        "level": "conventional",
+        "prior_count": 0,
+        "trials": [
+          {
+            "strategy": "scan",
+            "ns": 46887100,
+            "correct": true,
+            "reused": false
+          },
+          {
+            "strategy": "cache",
+            "ns": 8080700,
+            "correct": true,
+            "reused": false
+          },
+          {
+            "strategy": "index",
+            "ns": 2381200,
+            "correct": true,
+            "reused": false
+          }
+        ],
+        "total_s": 0.6105320999922697,
+        "first_gain_s": 0.4549868000030983,
+        "best_s": 0.6082618999935221,
+        "best_ns": 2381200,
+        "operations": [
+          {
+            "line_scans": 98880,
+            "map_probes": 0,
+            "posting_insertions": 0
+          },
+          {
+            "line_scans": 16480,
+            "map_probes": 48,
+            "posting_insertions": 0
+          },
+          {
+            "line_scans": 0,
+            "map_probes": 48,
+            "posting_insertions": 7067
+          }
+        ]
+      },
+      {
+        "project": "luau-studio-patch",
+        "tree": "0e3128675bc0bb1eb24d5f14dca1069e3f94e965",
+        "level": "conventional",
+        "prior_count": 0,
+        "trials": [
+          {
+            "strategy": "scan",
+            "ns": 11056100,
+            "correct": true,
+            "reused": false
+          },
+          {
+            "strategy": "cache",
+            "ns": 2031300,
+            "correct": true,
+            "reused": false
+          }
+        ],
+        "total_s": 0.376034199987771,
+        "first_gain_s": 0.3743314999883296,
+        "best_s": 0.3743314999883296,
+        "best_ns": 2031300,
+        "operations": [
+          {
+            "line_scans": 10800,
+            "map_probes": 0,
+            "posting_insertions": 0
+          },
+          {
+            "line_scans": 1800,
+            "map_probes": 48,
+            "posting_insertions": 0
+          }
+        ]
+      },
+      {
+        "project": "TheForgeSplitter",
+        "tree": "16d0686169e04f0d89bf6e636a028a465cb6f063",
+        "level": "conventional",
+        "prior_count": 0,
+        "trials": [
+          {
+            "strategy": "scan",
+            "ns": 3991800,
+            "correct": true,
+            "reused": false
+          },
+          {
+            "strategy": "cache",
+            "ns": 820800,
+            "correct": true,
+            "reused": false
+          }
+        ],
+        "total_s": 0.3708311000082176,
+        "first_gain_s": 0.3688382999971509,
+        "best_s": 0.3688382999971509,
+        "best_ns": 820800,
+        "operations": [
+          {
+            "line_scans": 48,
+            "map_probes": 0,
+            "posting_insertions": 0
+          },
+          {
+            "line_scans": 8,
+            "map_probes": 48,
+            "posting_insertions": 0
+          }
+        ]
+      }
+    ],
+    "project": [
+      {
+        "project": "GModManager",
+        "tree": "db68b42d4b460d341accfae986291ad734ce9336",
+        "level": "project",
+        "prior_count": 0,
+        "trials": [
+          {
+            "strategy": "scan",
+            "ns": 46949900,
+            "correct": true,
+            "reused": false
+          },
+          {
+            "strategy": "cache",
+            "ns": 8509100,
+            "correct": true,
+            "reused": false
+          },
+          {
+            "strategy": "index",
+            "ns": 2435500,
+            "correct": true,
+            "reused": false
+          }
+        ],
+        "total_s": 0.547096700000111,
+        "first_gain_s": 0.39846149999357294,
+        "best_s": 0.5450336999929277,
+        "best_ns": 2435500,
+        "operations": [
+          {
+            "line_scans": 98880,
+            "map_probes": 0,
+            "posting_insertions": 0
+          },
+          {
+            "line_scans": 16480,
+            "map_probes": 48,
+            "posting_insertions": 0
+          },
+          {
+            "line_scans": 0,
+            "map_probes": 48,
+            "posting_insertions": 7067
+          }
+        ]
+      },
+      {
+        "project": "luau-studio-patch",
+        "tree": "0e3128675bc0bb1eb24d5f14dca1069e3f94e965",
+        "level": "project",
+        "prior_count": 0,
+        "trials": [
+          {
+            "strategy": "scan",
+            "ns": 10923600,
+            "correct": true,
+            "reused": false
+          },
+          {
+            "strategy": "cache",
+            "ns": 1992400,
+            "correct": true,
+            "reused": false
+          }
+        ],
+        "total_s": 0.3651551000075415,
+        "first_gain_s": 0.3635928000003332,
+        "best_s": 0.3635928000003332,
+        "best_ns": 1992400,
+        "operations": [
+          {
+            "line_scans": 10800,
+            "map_probes": 0,
+            "posting_insertions": 0
+          },
+          {
+            "line_scans": 1800,
+            "map_probes": 48,
+            "posting_insertions": 0
+          }
+        ]
+      },
+      {
+        "project": "TheForgeSplitter",
+        "tree": "16d0686169e04f0d89bf6e636a028a465cb6f063",
+        "level": "project",
+        "prior_count": 0,
+        "trials": [
+          {
+            "strategy": "scan",
+            "ns": 3990200,
+            "correct": true,
+            "reused": false
+          },
+          {
+            "strategy": "cache",
+            "ns": 781800,
+            "correct": true,
+            "reused": false
+          }
+        ],
+        "total_s": 0.3568288999958895,
+        "first_gain_s": 0.35520389999146573,
+        "best_s": 0.35520389999146573,
+        "best_ns": 781800,
+        "operations": [
+          {
+            "line_scans": 48,
+            "map_probes": 0,
+            "posting_insertions": 0
+          },
+          {
+            "line_scans": 8,
+            "map_probes": 48,
+            "posting_insertions": 0
+          }
+        ]
+      }
+    ],
+    "domain": [
+      {
+        "project": "GModManager",
+        "tree": "db68b42d4b460d341accfae986291ad734ce9336",
+        "level": "domain",
+        "prior_count": 0,
+        "trials": [
+          {
+            "strategy": "scan",
+            "ns": 47515600,
+            "correct": true,
+            "reused": false
+          },
+          {
+            "strategy": "cache",
+            "ns": 8169300,
+            "correct": true,
+            "reused": false
+          },
+          {
+            "strategy": "index",
+            "ns": 2401300,
+            "correct": true,
+            "reused": false
+          }
+        ],
+        "total_s": 0.5494213999918429,
+        "first_gain_s": 0.3987434000009671,
+        "best_s": 0.547425500000827,
+        "best_ns": 2401300,
+        "operations": [
+          {
+            "line_scans": 98880,
+            "map_probes": 0,
+            "posting_insertions": 0
+          },
+          {
+            "line_scans": 16480,
+            "map_probes": 48,
+            "posting_insertions": 0
+          },
+          {
+            "line_scans": 0,
+            "map_probes": 48,
+            "posting_insertions": 7067
+          }
+        ]
+      },
+      {
+        "project": "luau-studio-patch",
+        "tree": "0e3128675bc0bb1eb24d5f14dca1069e3f94e965",
+        "level": "domain",
+        "prior_count": 0,
+        "trials": [
+          {
+            "strategy": "scan",
+            "ns": 10994900,
+            "correct": true,
+            "reused": false
+          },
+          {
+            "strategy": "cache",
+            "ns": 2010200,
+            "correct": true,
+            "reused": false
+          }
+        ],
+        "total_s": 0.3638822000066284,
+        "first_gain_s": 0.3622914000006858,
+        "best_s": 0.3622914000006858,
+        "best_ns": 2010200,
+        "operations": [
+          {
+            "line_scans": 10800,
+            "map_probes": 0,
+            "posting_insertions": 0
+          },
+          {
+            "line_scans": 1800,
+            "map_probes": 48,
+            "posting_insertions": 0
+          }
+        ]
+      },
+      {
+        "project": "TheForgeSplitter",
+        "tree": "16d0686169e04f0d89bf6e636a028a465cb6f063",
+        "level": "domain",
+        "prior_count": 0,
+        "trials": [
+          {
+            "strategy": "scan",
+            "ns": 3939900,
+            "correct": true,
+            "reused": false
+          },
+          {
+            "strategy": "cache",
+            "ns": 803800,
+            "correct": true,
+            "reused": false
+          }
+        ],
+        "total_s": 0.3632361999916611,
+        "first_gain_s": 0.361679900001036,
+        "best_s": 0.361679900001036,
+        "best_ns": 803800,
+        "operations": [
+          {
+            "line_scans": 48,
+            "map_probes": 0,
+            "posting_insertions": 0
+          },
+          {
+            "line_scans": 8,
+            "map_probes": 48,
+            "posting_insertions": 0
+          }
+        ]
+      }
+    ],
+    "ecosystem": [
+      {
+        "project": "GModManager",
+        "tree": "db68b42d4b460d341accfae986291ad734ce9336",
+        "level": "ecosystem",
+        "prior_count": 0,
+        "trials": [
+          {
+            "strategy": "scan",
+            "ns": 46986600,
+            "correct": true,
+            "reused": false
+          },
+          {
+            "strategy": "cache",
+            "ns": 8113000,
+            "correct": true,
+            "reused": false
+          },
+          {
+            "strategy": "index",
+            "ns": 2748200,
+            "correct": true,
+            "reused": false
+          }
+        ],
+        "total_s": 0.5397797000041464,
+        "first_gain_s": 0.38957729999674484,
+        "best_s": 0.5377884000045015,
+        "best_ns": 2748200,
+        "operations": [
+          {
+            "line_scans": 98880,
+            "map_probes": 0,
+            "posting_insertions": 0
+          },
+          {
+            "line_scans": 16480,
+            "map_probes": 48,
+            "posting_insertions": 0
+          },
+          {
+            "line_scans": 0,
+            "map_probes": 48,
+            "posting_insertions": 7067
+          }
+        ]
+      },
+      {
+        "project": "luau-studio-patch",
+        "tree": "0e3128675bc0bb1eb24d5f14dca1069e3f94e965",
+        "level": "ecosystem",
+        "prior_count": 3,
+        "trials": [
+          {
+            "strategy": "scan",
+            "ns": 10852500,
+            "correct": true,
+            "reused": false
+          },
+          {
+            "strategy": "index",
+            "ns": 730900,
+            "correct": true,
+            "reused": false
+          }
+        ],
+        "total_s": 0.387327100004768,
+        "first_gain_s": 0.3853406999987783,
+        "best_s": 0.3853406999987783,
+        "best_ns": 730900,
+        "operations": [
+          {
+            "line_scans": 10800,
+            "map_probes": 0,
+            "posting_insertions": 0
+          },
+          {
+            "line_scans": 0,
+            "map_probes": 48,
+            "posting_insertions": 1935
+          }
+        ]
+      },
+      {
+        "project": "TheForgeSplitter",
+        "tree": "16d0686169e04f0d89bf6e636a028a465cb6f063",
+        "level": "ecosystem",
+        "prior_count": 5,
+        "trials": [
+          {
+            "strategy": "scan",
+            "ns": 4024800,
+            "correct": true,
+            "reused": false
+          },
+          {
+            "strategy": "index",
+            "ns": 206600,
+            "correct": true,
+            "reused": false
+          }
+        ],
+        "total_s": 0.3689356999966549,
+        "first_gain_s": 0.366925700000138,
+        "best_s": 0.366925700000138,
+        "best_ns": 206600,
+        "operations": [
+          {
+            "line_scans": 48,
+            "map_probes": 0,
+            "posting_insertions": 0
+          },
+          {
+            "line_scans": 0,
+            "map_probes": 48,
+            "posting_insertions": 145
+          }
+        ]
+      }
+    ]
+  },
+  "workload": "48 exact identifier queries on one pinned file",
+  "limits": "Sequential single-host replay; application-cold SQLite per arm, OS caches uncontrolled. Historical timing reuse is marked. No model calls inside the measured campaign."
+}
