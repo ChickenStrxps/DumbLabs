@@ -2,35 +2,44 @@
 
 *Native Rust interface, captured with simulated activity. The camera follows each new event. The side panels are cropped for phones.*
 
-## What changes for an agent?
+## When does DARVIS help?
 
-Imagine picking up a bug report about how search results are ranked. A fresh agent can read the module and work out the rules again. With DARVIS it can retrieve the previous finding, inspect the exact ranking function and check whether the source changed. A second worker can reuse a verified lookup instead of opening the same file again.
+Your coding harness already searches files, runs tests, plans work and delegates tasks. Use those tools directly. The useful question for a returning agent is **which earlier result can I still rely on?**
 
-For a one-off question, a direct search is often enough. Reuse pays off when someone has already done the investigation or the surrounding file is large. Running every tool on every task adds work.
+| Situation | Shortest useful path |
+| :-- | :-- |
+| A function is visible in the current session | Read it directly. Skip the circuit. |
+| A new session needs an earlier investigation | Ask Cortex for a finding tied to the current file contents. |
+| Two independent workers need the same committed lookup | Give one worker ownership through Synapse and share its evidence handle. Skip this if the harness already shares that result. |
+| A proposed optimization needs proof | Compare the original failure and a fresh case with Evolution. Keep the existing tests. |
 
-## Try a focused read
+## Try a source check
 
-From a DumbLabs checkout with Python 3.11 or newer and Git, run these commands in order. No model key or desktop app is required.
+From a DumbLabs checkout with Python 3.11 or newer and Git, use this example finding. No API key or desktop app is needed.
 
 ~~~sh
-python -B cortex.py find --limit 1 search ranking
-python -B focus.py cortex.py search
+python -B cortex.py save docs/example-finding.json --source praxis.py
+python -B cortex.py find praxis writes --source praxis.py --limit 1
 ~~~
 
-A new memory store returns no hits. On a hit, use `python -B cortex.py read HANDLE` to inspect the evidence. Focus returns the complete definition with its line range and a SHA-256 digest of the file. It fails if the definition is ambiguous or exceeds the character budget. Read callers, imports and tests separately when they matter.
+The second command works in a separate session on the same machine. It hashes the supplied file locally and filters out findings tied to other bytes or lacking a digest. An edit invalidates the match even before a commit. The digest covers one file. It cannot establish that a claim was correct, that dependencies stayed the same or that tests still pass. Use `python -B cortex.py read HANDLE` for the supporting evidence. Ordinary searches without `--source` still return historical findings.
 
-## How much context does that save?
+## What we measured
 
-| Question | Whole module | Focused read | Fewer input tokens |
+**Returning to a bug investigation.** A [local replay](measure_recall.py) saved a finding about temporary files in Praxis. A regular lookup returned 68 tokens plus a 221-token next-step prompt. Source-checked recall returned the same hit in **72 tokens** with no prompt. With the older file it returned **zero hits**. This comparison measures DARVIS overhead in one isolated run. Hashes and session IDs change token counts slightly.
+
+**Sharing work.** In a [six-lookup replay](previews/workflow-replay-receipt.json), Synapse cut source reads from **6 to 3** with identical answers. A [Cortex prototype](docs/research.md) answered one held-out question in **0.437 seconds** versus **18.110 seconds** for manual investigation, excluding setup.
+
+**Reading code.** A harness that knows the line range wins on tokens. Focus adds the source location and a file hash when a caller needs provenance.
+
+| Definition | Whole file | Direct lines | Focus |
 | :-- | --: | --: | --: |
-| How does Cortex rank hits? | 2,375 | 217 | 90.9% |
-| How does Synapse claim work? | 2,194 | 355 | 83.8% |
-| How does Pulse plan steps? | 6,631 | 606 | 90.9% |
-| **Total** | **11,200** | **1,178** | **89.5%** |
+| Cortex search | 2,657 | 170 | 219 |
+| Synapse claim | 2,194 | 307 | 355 |
+| Pulse plan | 6,639 | 561 | 609 |
+| **Total** | **11,490** | **1,038** | **1,183** |
 
-[Reproduce the comparison](measure_focus.py) with `python -m pip install tiktoken` and `python measure_focus.py`. The script checks each definition against fixed source lines and counts LF-normalized text with o200k_base, including the Focus header. These are three source reads. A targeted line-range command can be equally small. Total conversation cost, answer quality and speed were not measured here.
-
-**Shared evidence.** In a separate [six-lookup replay](previews/workflow-replay-receipt.json), Synapse cut source reads from **6 to 3** with identical answers. The replay used no model calls. A [Cortex prototype](docs/research.md) answered one held-out question in **0.437 seconds** versus **18.110 seconds** for manual investigation, excluding setup.
+Run `python -m pip install tiktoken`, then `python measure_focus.py` and `python measure_recall.py` from a full clone. The [source check](measure_focus.py) compares exact LF-normalized lines using o200k_base. These measurements cover tool output. Overall task cost and quality against a plain agent remain unmeasured.
 
 ## Follow a task through the brain
 

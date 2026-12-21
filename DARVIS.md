@@ -15,7 +15,7 @@ command and fix the table. Do not claim or call anything marked **Not yet**.
 
 | Part | Works today | Not yet |
 | --- | --- | --- |
-| **Cortex** (reuse past work) | On the desktop, saves findings with their evidence, finds them again and lists searches that found nothing | Saving without being told to, sharing with other machines, or rerunning past investigations, which is still an unpackaged prototype |
+| **Cortex** (reuse past work) | On the desktop, saves findings with their evidence, filters recall by source digest with `--source FILE` and lists unanswered searches | Saving without being told to, sharing with other machines, or rerunning past investigations, which is still an unpackaged prototype |
 | **Focus** | Extracts a complete Python definition with file digest and line range | Resolving indirect definitions, imports or callers |
 | **Timed research** | Plans local task passes against a monotonic clock and archives batches of Cortex rankings with exact query replay | Interrupting an agent or an external tool call at the deadline |
 | **Web references** | Compiles media links from selected search-result pages or saved HTML, with URL deduplication and source provenance | Running web searches itself, ranking visual relevance, or verifying the media behind a link |
@@ -95,7 +95,10 @@ python -B cortex.py misses
   finding or fix how Cortex searches. Test a search fix on questions that were
   not used to build it, including some that should find nothing.
 
-For a repeat investigation, start with one hit. Widen the search if it misses
+Use the harness for navigation, planning, delegation and tests. Skip redundant
+circuit steps. For a finding about one file, append `--source FILE` to save
+and find. This excludes unpinned or changed sources from that lookup. It does
+not validate dependencies or the claim. For a repeat investigation, start with one hit. Widen the search if it misses
 the question. Read the record and verify its evidence before relying on it.
 For a known Python symbol, use `python -B focus.py FILE SYMBOL` to get the
 definition and file hash. Inspect callers separately if behavior depends on

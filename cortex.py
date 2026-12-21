@@ -22,7 +22,7 @@ import synapse
 
 CONTRACT = "cortex/v1"
 STATUSES = ("proven", "observed", "candidate", "rejected", "open")
-FIELDS = {"project", "claim", "status", "evidence", "next", "tags", "supersedes"}
+FIELDS = {"project", "claim", "status", "evidence", "next", "tags", "supersedes", "source_sha256"}
 MAX_BYTES = 8 * 1024
 DEFAULT_DB = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local/share") / "DumbLabs/Cortex/cortex.sqlite"
 # Without this, "how do I..." matches every finding and no search is ever recorded as a miss.
@@ -178,9 +178,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--db", type=Path, default=DEFAULT_DB, help="Default: %(default)s")
     sub = parser.add_subparsers(dest="action", required=True)
-    sub.add_parser("save", help="Save one finding from a file or standard input", description=__doc__,
-                   formatter_class=argparse.RawDescriptionHelpFormatter).add_argument("file", nargs="?")
+    saving = sub.add_parser("save", help="Save one finding from a file or standard input", description=__doc__,
+                   formatter_class=argparse.RawDescriptionHelpFormatter)
+    saving.add_argument("file", nargs="?")
     lookup = sub.add_parser("find", help="Search current findings and experiments")
+    for command in (saving, lookup):
+        command.add_argument("--source", type=Path, help="Bind or restrict findings to this file's current bytes")
     lookup.add_argument("words", nargs="+")
     lookup.add_argument("--limit", type=int, choices=range(1, 11), default=10)
     sub.add_parser("read", help="Show one full record").add_argument("handle", help="Full handle or a unique prefix of 6+ characters")
@@ -188,13 +191,40 @@ def main():
     args = parser.parse_args()
     import pulse  # Agent threads load this file without pulse, so import it only for the command line.
     pulse.start("Cortex", args.action)
+    source = None
+    if getattr(args, "source", None) is not None:
+        import hashlib
+        with args.source.open("rb") as stream:
+            source = hashlib.file_digest(stream, "sha256").hexdigest()
+        # A bounded lookup is complete on its own. Keep recording, omit circuit prompts.
+        if not os.environ.get("DARVIS_INSTANCE"):
+            pulse.show_next = False
     args.db.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(args.db, timeout=15)) as db:
         initialize(db)
         if args.action == "save":
-            return save(db, json.loads(synapse.source(args.file)))
+            finding = json.loads(synapse.source(args.file))
+            if isinstance(finding, dict):
+                if "source_sha256" in finding:
+                    raise ValueError("Supply --source instead of a digest")
+                if source:
+                    finding["source_sha256"] = source
+            return save(db, finding)
         if args.action == "find":
-            return find(db, " ".join(args.words), args.limit)
+            query = " ".join(args.words)
+            if source:
+                # Filter before applying the limit. Never open a path from a saved record.
+                hits = []
+                excluded = 0
+                for hit in search(db, query, limit=None):
+                    if read(db, hit["handle"]).get("source_sha256") != source:
+                        excluded += 1
+                        continue
+                    hits.append(hit)
+                    if len(hits) == args.limit:
+                        break
+                return {"hits": hits, "excluded": excluded}
+            return find(db, query, args.limit)
         if args.action == "read":
             return read(db, args.handle)
         return misses(db)

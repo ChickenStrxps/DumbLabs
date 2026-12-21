@@ -352,6 +352,9 @@ def start(region, action, folder=None, **new):
     return known
 
 
+show_next = True
+
+
 def finish(state, handles=()):
     instance, region, action = running.pop()
     if not instance:
@@ -365,7 +368,7 @@ def finish(state, handles=()):
                 if failed:
                     db.execute("UPDATE instances SET session=NULL WHERE id=?", (instance,))
             atexit.unregister(hand_off)
-            if not failed:
+            if not failed and show_next:
                 atexit.register(hand_off, patient(lambda: plan(db, instance)))
     except Exception as error:
         report(error)

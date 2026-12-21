@@ -1,0 +1,6 @@
+{
+  "project": "DumbLabs",
+  "claim": "Praxis uses a unique temporary file for writes",
+  "status": "observed",
+  "evidence": ["praxis.py NamedTemporaryFile"]
+}

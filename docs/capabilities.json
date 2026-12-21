@@ -1,5 +1,5 @@
 {
-  "summary": "DARVIS gives coding agents a way to reuse work across sessions. Find the last investigation, check its evidence against the code, and send the next agent only the definition it needs.",
+  "summary": "DARVIS helps coding agents reuse evidence across sessions. Save a finding once, check it against the current source in one lookup, and see which tools actually ran.",
   "systems": [
     [
       "Focus",
