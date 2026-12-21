@@ -1,11 +1,75 @@
-# DumbLabs
+# DARVIS
 
-DumbLabs is a set of connected tools that help AI coding agents do less repeated work. Agents save findings with their evidence, share answers when they look up the same thing, check claims against fixed tests and choose models only from measured results. Together the tools form DARVIS, a "brain" of regions that hand work to each other, and a desktop app shows each region light up as it runs.
+DARVIS gives coding agents a way to reuse work across sessions. Find the last investigation, check its evidence against the code, and send the next agent only the definition it needs.
 
-![The brain visualizer showing one task: Cortex and Kosmos done, Synapse running and the next step marked, with each region pinned to a part of a 3D brain.](docs/images/brain.png)
+![DARVIS follows six simulated tool events on the native 3D brain](docs/images/darvis.gif)
+
+[Download the GIF](docs/images/darvis.gif) / [Open the visualizer](docs/brain.md) / [Check the measurements](measure_focus.py)
+
+*Native Rust interface, captured with simulated activity. The camera follows each new event. The side panels are cropped for phones.*
+
+## What changes for an agent?
+
+Imagine picking up a bug report about how search results are ranked. A fresh agent can read the module and work out the rules again. With DARVIS it can retrieve the previous finding, inspect the exact ranking function and check whether the source changed. A second worker can reuse a verified lookup instead of opening the same file again.
+
+For a one-off question, a direct search is often enough. Reuse pays off when someone has already done the investigation or the surrounding file is large. Running every tool on every task adds work.
+
+## Try a focused read
+
+From a DumbLabs checkout with Python 3.11 or newer and Git, run these commands in order. No model key or desktop app is required.
+
+~~~sh
+python -B cortex.py find --limit 1 search ranking
+python -B focus.py cortex.py search
+~~~
+
+A new memory store returns no hits. On a hit, use `python -B cortex.py read HANDLE` to inspect the evidence. Focus returns the complete definition with its line range and a SHA-256 digest of the file. It fails if the definition is ambiguous or exceeds the character budget. Read callers, imports and tests separately when they matter.
+
+## How much context does that save?
+
+| Question | Whole module | Focused read | Fewer input tokens |
+| :-- | --: | --: | --: |
+| How does Cortex rank hits? | 2,375 | 217 | 90.9% |
+| How does Synapse claim work? | 2,194 | 355 | 83.8% |
+| How does Pulse plan steps? | 6,631 | 606 | 90.9% |
+| **Total** | **11,200** | **1,178** | **89.5%** |
+
+[Reproduce the comparison](measure_focus.py) with `python -m pip install tiktoken` and `python measure_focus.py`. The script checks each definition against fixed source lines and counts LF-normalized text with o200k_base, including the Focus header. These are three source reads. A targeted line-range command can be equally small. Total conversation cost, answer quality and speed were not measured here.
+
+**Shared evidence.** In a separate [six-lookup replay](previews/workflow-replay-receipt.json), Synapse cut source reads from **6 to 3** with identical answers. The replay used no model calls. A [Cortex prototype](docs/research.md) answered one held-out question in **0.437 seconds** versus **18.110 seconds** for manual investigation, excluding setup.
+
+## Follow a task through the brain
+
+The visualizer groups tools into 24 regions. Cortex remembers findings, Synapse shares exact lookups, Axiom checks claims and Evolution compares proposed fixes. Pulse records the order so you can see where work stopped or repeated.
+
+~~~sh
+python -B odyssey.py roadmap --region Cortex
+cargo run --manifest-path brain/Cargo.toml --release --locked
+~~~
+
+The optional viewer needs Rust 1.95 or newer. See the [recording and replay guide](docs/brain.md). Four regions are marked implemented and 20 experimental. Whole mode exercises the full circuit for diagnostics. The recorder can lose events under heavy concurrency, and saved findings can become stale. Verify the source before relying on a previous answer.
+
+## Inside DumbLabs
+
+| Language | What it does here |
+| :-- | :-- |
+| Python | Searches findings, extracts definitions, coordinates tasks and runs experiments. Start in [Cortex](cortex.py). |
+| Rust | Draws the [native viewer](brain/src/app.rs), reads task history and moves the camera between active regions. |
+| JavaScript (Node.js) | Exposes selected findings and task status to compatible clients through the [thread gateway](thread_gateway.mjs). |
+| SQL (SQLite) | Stores evidence and task events locally. [Synapse](synapse.py) uses transactions to coordinate workers. |
+
+JSON describes the roadmap and tool capabilities. YAML defines GitHub Actions checks. Markdown carries the guides and experiment notes.
+
+## Contribute
+
+Run `python -B -m unittest discover -s tests` and `cargo test --manifest-path brain/Cargo.toml --locked`. For an optimization, include the original failure, a new case and a check that the answer stayed correct.
+
+<details>
+<summary>All tools and implementation status</summary>
 
 | System | Status | Capability |
 | --- | --- | --- |
+| [Focus](focus.py) | Prototype | Extract a complete Python definition with line numbers and a file hash. |
 | [Cortex](cortex.py) | Implemented | Stores findings, evidence and correction history. |
 | [Synapse](synapse.py) | Implemented | Shares exact-text lookups bound to a Git tree. |
 | [Axiom](axiom.py) | Implemented | Records exact-text claims for rechecking. |
@@ -35,27 +99,6 @@ DumbLabs is a set of connected tools that help AI coding agents do less repeated
 | [Pulse](pulse.py) | Prototype | Records each DARVIS use as its own task and suggests the next connected region. |
 | [Brain visualizer](docs/brain.md) | Prototype | Shows each task's regions live or in replay on a 3D brain or 2D map, including other machines over SSH. |
 
-## How the regions connect
+</details>
 
-Each DARVIS task follows the same circuit. It recalls earlier findings from Cortex, maps the project with Kosmos, pins exact source text with Synapse, compares and routes models with Metron and Chimera, checks claims with Axiom, evolves tools with Evolution, presents results with Eidos and saves what it learned back to Cortex. After each tool runs, Pulse records it and hands the agent the next region to use. A step is done only when a real tool run finishes, or when it is skipped or blocked with a reason.
-
-Labs mode adds resource limits, longer improvement campaigns and change observation. Whole mode runs every one of the 24 regions in one task: it also sets the objective with Telos, cites research with Oracle, invents and freezes hypotheses with Psychotic and Alchemy, weighs options with Phronesis, predicts and makes changes with Noesis and Praxis, duels rewrites with Shakespeare, times notices with Kairos, checks skills with Capillary, records look preferences with Aesthesis and hands off with Hermes. The [roadmap](docs/ascension/registry.json) tracks how far each region has been proven; the twelve newest are small first versions.
-
-## Try it
-
-The tools need Python 3 and run from a checkout. Start a task record, search earlier findings and check the circuit:
-
-```sh
-python -B odyssey.py init --repo . --objective "Describe the task"
-python -B odyssey.py init --repo . --objective "Describe the task" --mode Whole  # every region
-python -B cortex.py find WORDS
-python -B pulse.py next
-```
-
-Run the tests with `python -B -m unittest discover -s tests`. To build the brain visualizer, see the [brain visualizer guide](docs/brain.md).
-
-## Status
-
-DumbLabs is experimental. Implemented tools have tests and independent reviews; prototypes work in tests but still need measured results on real projects. Activity recording is waiting on an independent review before everyday use. No tool claims a gain without a measured before and after.
-
-See the [operating guide](DARVIS.md), [brain visualizer guide](docs/brain.md), [Sisyphus transfer experiments](docs/evolution/sisyphus-research.md), [subsystem architecture](docs/architecture.md) and [research findings](docs/research.md).
+[Operating guide](DARVIS.md) ? [Architecture](docs/architecture.md) ? [Research notes](docs/research.md) ? [Roadmap](docs/odyssey.md)

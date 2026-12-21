@@ -16,6 +16,7 @@ command and fix the table. Do not claim or call anything marked **Not yet**.
 | Part | Works today | Not yet |
 | --- | --- | --- |
 | **Cortex** (reuse past work) | On the desktop, saves findings with their evidence, finds them again and lists searches that found nothing | Saving without being told to, sharing with other machines, or rerunning past investigations, which is still an unpackaged prototype |
+| **Focus** | Extracts a complete Python definition with file digest and line range | Resolving indirect definitions, imports or callers |
 | **Timed research** | Plans local task passes against a monotonic clock and archives batches of Cortex rankings with exact query replay | Interrupting an agent or an external tool call at the deadline |
 | **Web references** | Compiles media links from selected search-result pages or saved HTML, with URL deduplication and source provenance | Running web searches itself, ranking visual relevance, or verifying the media behind a link |
 | **Synapse** (share evidence) | Exact-text lookups in one committed file, shared through a database file | Automatic sharing between threads, or general task routing |
@@ -76,7 +77,7 @@ ideas, failures and open questions. `--help` shows the format. All threads on
 the desktop share `%LOCALAPPDATA%\DumbLabs\Cortex\cortex.sqlite`.
 
 ```sh
-python -B cortex.py find WORDS
+python -B cortex.py find --limit 1 WORDS
 python -B cortex.py read HANDLE
 python -B cortex.py save
 python -B cortex.py misses
@@ -93,6 +94,12 @@ python -B cortex.py misses
 - `misses` lists searches that still find nothing. Either save the missing
   finding or fix how Cortex searches. Test a search fix on questions that were
   not used to build it, including some that should find nothing.
+
+For a repeat investigation, start with one hit. Widen the search if it misses
+the question. Read the record and verify its evidence before relying on it.
+For a known Python symbol, use `python -B focus.py FILE SYMBOL` to get the
+definition and file hash. Inspect callers separately if behavior depends on
+them. Neither lookup requires running the full circuit.
 
 **Timed tasks.** When asked to spend a minimum and a maximum time on a task,
 convert the window to seconds and start the clock before investigation. Estimate
