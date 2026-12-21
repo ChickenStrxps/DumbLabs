@@ -12,7 +12,9 @@ Install Rust 1.95 or newer, then build from the `brain` folder:
 cargo run --release --locked
 ```
 
-Start it from the DumbLabs checkout, so it can find the roadmap. To replay a hosted run instead of local activity, pass
+By default the viewer uses the embedded roadmap without running checkout code.
+For live roadmap verification or GitHub imports, set `DARVIS_TRUSTED_CHECKOUT` to the absolute path of a trusted
+DumbLabs checkout. This permits executing Python from that folder. To replay a hosted run instead of local activity, pass
 `--github-run RUN_ID`. Building inside a synced folder such as OneDrive can be slow; set `CARGO_TARGET_DIR` to a local
 folder if needed.
 
@@ -24,7 +26,7 @@ To install a build that updates itself, publish it from a clean checkout:
 python brain/publish.py
 ```
 
-Publishing refuses if the `brain` folder has uncommitted changes, Clippy warns or a test fails. It installs the app in
+Publishing refuses if the `brain` folder or the embedded registry has uncommitted changes, Clippy warns or a test fails. It installs the app in
 `%LOCALAPPDATA%\DumbLabs\BrainApp` (or `~/.local/share/DumbLabs/BrainApp`) with a record of its commit and SHA-256.
 Open the app from there once. After each later publish, every open installed window replaces itself with the new
 build within about 15 seconds of going untouched, and keeps its place, task, replay and camera. It never updates while

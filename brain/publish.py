@@ -44,7 +44,7 @@ def git(*args, runner=run):
 
 def check(target, runner=run):
     """Return the commit that was checked and built, or stop with the reason."""
-    if git("status", "--porcelain", "--untracked-files=all", "--", ".", runner=runner):
+    if git("status", "--porcelain", "--untracked-files=all", "--", ".", "../docs/ascension/registry.json", runner=runner):
         raise SystemExit("Refusing to publish: the brain app has uncommitted changes")
     commit = git("rev-parse", "HEAD", runner=runner)
     env = {**os.environ, "CARGO_TARGET_DIR": str(target), "DARVIS_BRAIN": "off"}
@@ -57,7 +57,7 @@ def check(target, runner=run):
         if runner(command, env=env).returncode:
             raise SystemExit(f"Refusing to publish: {name} failed")
     if git("rev-parse", "HEAD", runner=runner) != commit or git(
-            "status", "--porcelain", "--untracked-files=all", "--", ".", runner=runner):
+            "status", "--porcelain", "--untracked-files=all", "--", ".", "../docs/ascension/registry.json", runner=runner):
         raise SystemExit("Refusing to publish: the brain app changed during the checks")
     return commit
 
@@ -72,7 +72,7 @@ def install(built, folder, commit):
             pass  # An open window may still run it.
     digest = sha256(built)
     new, current = folder / (EXE + ".new"), folder / EXE
-    shutil.copyfile(built, new)
+    shutil.copy(built, new)
     if sha256(new) != digest:
         new.unlink()
         raise SystemExit("Refusing to publish: the copied app does not match the build")

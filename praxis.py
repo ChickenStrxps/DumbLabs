@@ -11,6 +11,7 @@ import hashlib
 import os
 from pathlib import Path
 import shutil
+import tempfile
 
 import regions
 
@@ -53,9 +54,16 @@ def run(db, args):
 
         def act():
             target.parent.mkdir(parents=True, exist_ok=True)
-            temporary = target.with_name(target.name + ".praxis")
-            shutil.copyfile(source, temporary)
-            os.replace(temporary, target)  # Never leave a half-written file.
+            with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as output:
+                temporary = Path(output.name)
+                try:
+                    with source.open("rb") as data:
+                        shutil.copyfileobj(data, output)
+                    output.close()
+                    os.replace(temporary, target)
+                finally:
+                    output.close()
+                    temporary.unlink(missing_ok=True)
     else:
         raise ValueError("Unknown operation")
     rel = target.relative_to(root.resolve()).as_posix()

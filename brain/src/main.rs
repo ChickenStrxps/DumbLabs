@@ -50,7 +50,7 @@ fn watch(ctx: &egui::Context, feed: &Feed, run: Option<u64>) {
         if let Some(run) = run {
             send(Report { messages: vec![format!("Verifying GitHub run {run}…")], ..Report::default() });
             let report = model::checkout()
-                .ok_or_else(|| "Launch from the DumbLabs checkout to import GitHub activity.".to_owned())
+                .ok_or_else(|| "Set DARVIS_TRUSTED_CHECKOUT to import GitHub activity.".to_owned())
                 .and_then(|checkout| github::load(run, &checkout));
             return send(report.unwrap_or_else(|error| Report {
                 messages: vec![format!("GitHub run {run}: {error}")],

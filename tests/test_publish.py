@@ -56,6 +56,20 @@ class Publish(unittest.TestCase):
         self.assertEqual([call[1] for call in cargo], ["clippy", "test", "build"])
         self.assertIn("warnings", cargo[0])
 
+    def test_checks_embedded_registry_before_and_after_build(self):
+        run, calls = runner()
+        publish.check(self.root, runner=run)
+        checks = [cmd for cmd in calls if cmd[:2] == ["git", "status"]]
+        self.assertEqual(len(checks), 2)
+        for cmd in checks:
+            self.assertIn("../docs/ascension/registry.json", cmd)
+
+    @unittest.skipIf(sys.platform == "win32", "POSIX executable bit")
+    def test_fresh_install_preserves_execute_permission(self):
+        self.built.chmod(0o755)
+        publish.install(self.built, self.folder, COMMIT)
+        self.assertTrue((self.folder / publish.EXE).stat().st_mode & 0o100)
+
     def test_publishes_the_app_then_the_record_and_keeps_an_open_file(self):
         self.folder.mkdir()
         (self.folder / publish.EXE).write_bytes(b"old build")

@@ -291,12 +291,23 @@ pub fn family<'a>(all: &[&'a Instance]) -> Vec<(&'a Instance, usize)> {
     found
 }
 
-/// Find the DumbLabs checkout that holds this app, from where it was started.
+/// The launcher directory is never permission to execute Python.
 pub fn checkout() -> Option<PathBuf> {
-    let places = [std::env::current_dir().ok(), std::env::current_exe().ok()];
-    let is_checkout =
-        |folder: &&Path| folder.join("odyssey.py").is_file() && folder.join("docs/ascension/registry.json").is_file();
-    places.iter().flatten().find_map(|place| place.ancestors().find(is_checkout).map(Path::to_path_buf))
+    trusted(std::env::var_os("DARVIS_TRUSTED_CHECKOUT").map(PathBuf::from))
+}
+
+fn trusted(path: Option<PathBuf>) -> Option<PathBuf> {
+    path.filter(|dir| {
+        dir.is_absolute() && dir.join("odyssey.py").is_file() && dir.join("docs/ascension/registry.json").is_file()
+    })
+}
+
+#[test]
+fn only_an_explicit_absolute_checkout_can_supply_code() {
+    assert_eq!(trusted(None), None);
+    assert_eq!(trusted(Some(PathBuf::from(".."))), None);
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf();
+    assert_eq!(trusted(Some(root.clone())), Some(root));
 }
 
 /// Ask Odyssey for the real roadmap states. This never records activity or opens a window.
