@@ -176,7 +176,7 @@
       "docs/brain.md"
     ]
   ],
-  "links": "[Operating guide](DARVIS.md) ? [Architecture](docs/architecture.md) ? [Research notes](docs/research.md) ? [Roadmap](docs/odyssey.md)",
+  "links": "[Operating guide](DARVIS.md) / [Architecture](docs/architecture.md) / [Research notes](docs/research.md) / [Roadmap](docs/odyssey.md)",
   "image": [
     "docs/images/darvis.gif",
     "DARVIS follows six simulated tool events on the native 3D brain"

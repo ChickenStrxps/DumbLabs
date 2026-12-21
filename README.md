@@ -101,4 +101,4 @@ Run `python -B -m unittest discover -s tests` and `cargo test --manifest-path br
 
 </details>
 
-[Operating guide](DARVIS.md) ? [Architecture](docs/architecture.md) ? [Research notes](docs/research.md) ? [Roadmap](docs/odyssey.md)
+[Operating guide](DARVIS.md) / [Architecture](docs/architecture.md) / [Research notes](docs/research.md) / [Roadmap](docs/odyssey.md)
