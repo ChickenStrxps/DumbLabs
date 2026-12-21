@@ -1058,3 +1058,21 @@ fn each_state_has_its_own_shape() {
         }
     }
 }
+
+#[test]
+#[ignore = "exports a silent animation to BRAIN_FRAMES"]
+fn export_motion() {
+    let (lab, _) = Lab::demo();
+    let mut report = lab.report();
+    let (time, clock) = clock!(MOVIE, newest(&report) + 700);
+    let mut window = Window::new(report.clone(), clock, false);
+    for (index, region) in ["Noesis", "Kosmos", "Praxis", "Psychotic", "Sisyphus", "Cortex"].iter().enumerate() {
+        let at = time.fetch_add(9_000, Ordering::Relaxed) + 9_000;
+        happen(&mut report, region, State::Working, at - 100);
+        window.feed.lock().unwrap().report = Some(report.clone());
+        for frame in 0..16 {
+            window.harness.step();
+            window.frame(&format!("demo-{:03}", index * 16 + frame));
+        }
+    }
+}

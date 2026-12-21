@@ -98,7 +98,7 @@ def save(db, finding):
 
 def read(db, handle):
     # A unique prefix (as find and save results are often quoted, e.g. "c69e08b1...") also works.
-    handle = handle.rstrip(".â€¦").lower()
+    handle = handle.rstrip(".…").lower()
     rows = db.execute("SELECT handle FROM artifacts WHERE handle LIKE ? LIMIT 2", (handle + "%",)).fetchall() if len(handle) >= 6 else []
     if len(rows) > 1:
         raise ValueError("Handle prefix matches more than one record; give more characters")
@@ -160,8 +160,8 @@ def search(db, query, limit=10):
     return [{"handle": h[2], **h[3]} for h in hits[:limit]]
 
 
-def find(db, query):
-    hits = search(db, query)
+def find(db, query, limit=10):
+    hits = search(db, query, limit)
     if not hits:
         with synapse.transaction(db):
             db.execute("INSERT INTO searches VALUES (?,1,?) ON CONFLICT(query) DO UPDATE SET "
@@ -180,7 +180,9 @@ def main():
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("save", help="Save one finding from a file or standard input", description=__doc__,
                    formatter_class=argparse.RawDescriptionHelpFormatter).add_argument("file", nargs="?")
-    sub.add_parser("find", help="Search current findings and experiments").add_argument("words", nargs="+")
+    lookup = sub.add_parser("find", help="Search current findings and experiments")
+    lookup.add_argument("words", nargs="+")
+    lookup.add_argument("--limit", type=int, choices=range(1, 11), default=10)
     sub.add_parser("read", help="Show one full record").add_argument("handle", help="Full handle or a unique prefix of 6+ characters")
     sub.add_parser("misses", help="List searches that still find nothing")
     args = parser.parse_args()
@@ -192,7 +194,7 @@ def main():
         if args.action == "save":
             return save(db, json.loads(synapse.source(args.file)))
         if args.action == "find":
-            return find(db, " ".join(args.words))
+            return find(db, " ".join(args.words), args.limit)
         if args.action == "read":
             return read(db, args.handle)
         return misses(db)
